@@ -15,7 +15,7 @@ val TealDark = PrimaryDark
 
 // ============ BACKGROUND COLORS ============
 // Very light gray - provides contrast with white cards
-val Background = Color(0xFFF0F0F0)    // Slightly darker for better card visibility
+val Background = Color(0xFFF7F7F7)    // Very light gray (almost white) for modern clean look
 val BackgroundLight = Background
 val Card = Color(0xFFFFFFFF)          // Pure white cards #FFFFFF
 val CardBackground = Card
