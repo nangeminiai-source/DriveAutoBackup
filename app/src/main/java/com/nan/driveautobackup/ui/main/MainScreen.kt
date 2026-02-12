@@ -67,27 +67,27 @@ fun getResponsiveNavSizes(): ResponsiveNavSizes {
             iconSize = 22.dp,
             fontSize = 11.sp,
             horizontalPadding = 4.dp,
-            verticalPadding = 6.dp,
+            verticalPadding = 4.dp,
             spacerHeight = 2.dp,
-            navbarVerticalPadding = 8.dp,
+            navbarVerticalPadding = 6.dp,
             cornerRadius = 16.dp
         )
         screenWidth < 400 -> ResponsiveNavSizes(
             iconSize = 24.dp,
             fontSize = 12.sp,
             horizontalPadding = 4.dp,
-            verticalPadding = 8.dp,
+            verticalPadding = 5.dp,
             spacerHeight = 3.dp,
-            navbarVerticalPadding = 10.dp,
+            navbarVerticalPadding = 7.dp,
             cornerRadius = 18.dp
         )
         else -> ResponsiveNavSizes(
             iconSize = 26.dp,
             fontSize = 12.sp,
             horizontalPadding = 8.dp,
-            verticalPadding = 10.dp,
+            verticalPadding = 6.dp,
             spacerHeight = 4.dp,
-            navbarVerticalPadding = 10.dp,
+            navbarVerticalPadding = 8.dp,
             cornerRadius = 20.dp
         )
     }
@@ -162,7 +162,9 @@ fun MainScreen(
                     .padding(horizontal = 4.dp, vertical = sizes.navbarVerticalPadding)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -171,7 +173,8 @@ fun MainScreen(
                             item = item,
                             isSelected = selectedTab == index,
                             onClick = { selectedTab = index },
-                            sizes = sizes
+                            sizes = sizes,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
                 }
@@ -253,7 +256,8 @@ fun NavBarItem(
     item: NavItem,
     isSelected: Boolean,
     onClick: () -> Unit,
-    sizes: ResponsiveNavSizes
+    sizes: ResponsiveNavSizes,
+    modifier: Modifier = Modifier
 ) {
     // Smooth color animations for tab transitions
     val iconTint by animateColorAsState(
@@ -273,13 +277,14 @@ fun NavBarItem(
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onClick() }
-            .padding(horizontal = sizes.horizontalPadding, vertical = sizes.verticalPadding),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = sizes.verticalPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         // WhatsApp-style pill indicator behind active icon
         Box(
