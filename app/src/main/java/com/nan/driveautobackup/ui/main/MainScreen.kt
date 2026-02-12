@@ -36,6 +36,9 @@ import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 
 data class NavItem(
     val label: String,
@@ -219,33 +222,51 @@ fun MainScreen(
         }
     }
     
-    // Layer 2: Legal Screen Overlay (full-screen, covers navbar)
-    // Render the topmost screen in the stack
-    legalScreenStack.lastOrNull()?.let { screen ->
-        when (screen) {
-            "security_privacy" -> SecurityPrivacyScreen(
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
-                onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" }
-            )
-            "notifications" -> NotificationSettingsScreen(
-                isNotificationsEnabled = notifications,
-                onNotificationsEnabledChange = { settingsViewModel.setNotifications(it) },
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
-            )
-            "help_support" -> HelpSupportScreen(
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
-            )
-            "about_app" -> AboutAppScreen(
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
-                onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" },
-                onNavigateToTermsOfService = { legalScreenStack = legalScreenStack + "terms_of_service" }
-            )
-            "privacy_policy" -> PrivacyPolicyScreen(
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
-            )
-            "terms_of_service" -> TermsOfServiceScreen(
-                onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
-            )
+    // Layer 2: Legal Screen Overlay with slide animation (WhatsApp-style)
+    // Remember last screen so content persists during exit animation
+    var lastLegalScreen by remember { mutableStateOf<String?>(null) }
+    if (legalScreenStack.isNotEmpty()) {
+        lastLegalScreen = legalScreenStack.last()
+    }
+    val screenToRender = legalScreenStack.lastOrNull() ?: lastLegalScreen
+
+    AnimatedVisibility(
+        visible = legalScreenStack.isNotEmpty(),
+        enter = slideInHorizontally(
+            initialOffsetX = { fullWidth -> fullWidth },
+            animationSpec = tween(300)
+        ),
+        exit = slideOutHorizontally(
+            targetOffsetX = { fullWidth -> fullWidth },
+            animationSpec = tween(300)
+        )
+    ) {
+        screenToRender?.let { screen ->
+            when (screen) {
+                "security_privacy" -> SecurityPrivacyScreen(
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                    onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" }
+                )
+                "notifications" -> NotificationSettingsScreen(
+                    isNotificationsEnabled = notifications,
+                    onNotificationsEnabledChange = { settingsViewModel.setNotifications(it) },
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                )
+                "help_support" -> HelpSupportScreen(
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                )
+                "about_app" -> AboutAppScreen(
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                    onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" },
+                    onNavigateToTermsOfService = { legalScreenStack = legalScreenStack + "terms_of_service" }
+                )
+                "privacy_policy" -> PrivacyPolicyScreen(
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                )
+                "terms_of_service" -> TermsOfServiceScreen(
+                    onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                )
+            }
         }
     }
     }  // End Box
