@@ -5,11 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,9 +34,6 @@ import com.nan.driveautobackup.ui.account.AccountScreen
 import androidx.compose.ui.graphics.Color
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
-
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 data class NavItem(
     val label: String,
@@ -100,32 +92,24 @@ fun getResponsiveNavSizes(): ResponsiveNavSizes {
 }
 
 // ============ STATIC STATE: Persists across navigation ============
-// This flag tracks if MainScreen has ever loaded data in this app session
-// Used to skip splash screen when returning from legal screens
 object MainScreenState {
-    var hasLoadedOnce = false
-    var lastSelectedPage = 0  // Remember which page user was on (fixes flash on back)
+    var lastSelectedPage = 0  // Remember which tab user was on
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MainScreen(
     onLogout: () -> Unit,
-    onNavigateToLegalScreen: (String) -> Unit = {},  // Kept for compatibility but unused
+    onNavigateToLegalScreen: (String) -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
     dashboardViewModel: DashboardViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     // ============ LEGAL SCREEN OVERLAY STACK ============
-    // Legal screens render as overlay on top of MainScreen for instant back
-    // Using stack (List) to support nested navigation (e.g., Security → Privacy Policy)
     var legalScreenStack by remember { mutableStateOf<List<String>>(emptyList()) }
     
     // Collect notification state for NotificationSettingsScreen
     val notifications by settingsViewModel.notifications.collectAsState()
-    // Coroutine scope for pager animation
-    val coroutineScope = rememberCoroutineScope()
     
     // Get responsive sizes based on screen width
     val sizes = getResponsiveNavSizes()
@@ -138,73 +122,32 @@ fun MainScreen(
         NavItem("Account", R.drawable.ic_account)
     )
     
-    // HorizontalPager state - keeps track of current page
-    // Uses lastSelectedPage so returning from legal screens doesn't flash
-    val pagerState = rememberPagerState(
-        initialPage = MainScreenState.lastSelectedPage,
-        initialPageOffsetFraction = 0f,
-        pageCount = { navItems.size }
-    )
+    // ============ SIMPLE TAB STATE (no Pager overhead) ============
+    var selectedTab by remember { mutableIntStateOf(MainScreenState.lastSelectedPage) }
     
-    // ============ BACK HANDLER: WhatsApp-style navigation ============
-    // If not on Home tab (page 0), back goes to Home first
-    // If already on Home, allow default behavior (exit app)
-    // Use settledPage (not currentPage) to prevent recomposition during swipe animation
-    val isNotOnHomePage by remember {
-        derivedStateOf { pagerState.settledPage != 0 }
+    // Track tab changes to persist across navigation
+    LaunchedEffect(selectedTab) {
+        MainScreenState.lastSelectedPage = selectedTab
     }
-    // BackHandler for overlay (highest priority) - pops from stack
+    
+    // ============ BACK HANDLER ============
+    val isNotOnHomePage by remember { derivedStateOf { selectedTab != 0 } }
+    
+    // BackHandler for overlay (highest priority)
     BackHandler(enabled = legalScreenStack.isNotEmpty()) {
-        legalScreenStack = legalScreenStack.dropLast(1)  // Pop last screen from stack
+        legalScreenStack = legalScreenStack.dropLast(1)
     }
     
-    // BackHandler for pager (only when no overlay)
+    // BackHandler for tabs: back goes to Home first
     BackHandler(enabled = isNotOnHomePage && legalScreenStack.isEmpty()) {
-        coroutineScope.launch {
-            pagerState.animateScrollToPage(0) // Use animate for smoother transition
-        }
-    }
-    
-    // ============ TRACK PAGE CHANGES ============
-    // Save current page so we return to correct page after legal screen back
-    LaunchedEffect(pagerState.settledPage) {
-        MainScreenState.lastSelectedPage = pagerState.settledPage
-    }
-
-    // ============ PRE-WARM: Load data only on FIRST app start ============
-    // IMMEDIATE CHECK: If already loaded, skip ALL loading logic
-    // This prevents flash when returning from legal screens
-    if (MainScreenState.hasLoadedOnce) {
-        // Data ready, continue to render content below
-    } else {
-        // First time loading - show splash and wait for data
-        var isDataReady by remember { mutableStateOf(false) }
-        
-        LaunchedEffect(Unit) {
-            // Tunggu semua StateFlow punya nilai
-            dashboardViewModel.recentLogs.first()
-            dashboardViewModel.totalBackedUpFiles.first()
-            dashboardViewModel.storageQuota.first()
-            foldersViewModel.folders.first()
-            settingsViewModel.wifiOnly.first()
-            authViewModel.user.first()
-            
-            MainScreenState.hasLoadedOnce = true
-            isDataReady = true
-        }
-        
-        if (!isDataReady) {
-            SplashLoadingScreen()
-            return
-        }
+        selectedTab = 0
     }
 
     // Main content wrapped in Box for overlay support
     Box(modifier = Modifier.fillMaxSize()) {
-        // Layer 1: Main Scaffold with navbar and pager
+        // Layer 1: Main Scaffold with navbar
         Scaffold(
         bottomBar = {
-            // Responsive Bottom Navigation
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -224,13 +167,8 @@ fun MainScreen(
                     navItems.forEachIndexed { index, item ->
                         NavBarItem(
                             item = item,
-                            isSelected = pagerState.currentPage == index,
-                            onClick = { 
-                                // INSTANT jump to page when bottom nav tapped (no animation)
-                                coroutineScope.launch {
-                                    pagerState.scrollToPage(index)
-                                }
-                            },
+                            isSelected = selectedTab == index,
+                            onClick = { selectedTab = index },
                             sizes = sizes
                         )
                     }
@@ -238,36 +176,18 @@ fun MainScreen(
             }
         }
     ) { paddingValues ->
-        // HorizontalPager - enables swipe between tabs
-        // beyondBoundsPageCount = 1 keeps adjacent pages composed (lighter than all 5)
-        HorizontalPager(
-            state = pagerState,
+        // ============ INSTANT TAB SWITCH (no Pager, no animation) ============
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            beyondBoundsPageCount = 1, // Preload 1 page each side (3 total, not all 5)
-            key = { it }, // Stable key for each page
-            pageSpacing = 0.dp, // No gap between pages
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapAnimationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium // 1500f = fast snap like WhatsApp
-                ),
-                snapPositionalThreshold = 0.35f // Snap at 35% swipe (default 50%) = more responsive
-            )
-        ) { page ->
-            // Render screen based on page index
-            when (page) {
+                .padding(paddingValues)
+        ) {
+            when (selectedTab) {
                 0 -> DashboardContent(
                     viewModel = dashboardViewModel,
                     foldersViewModel = foldersViewModel,
                     authViewModel = authViewModel,
-                    onNavigateToFolders = {
-                        coroutineScope.launch {
-                            pagerState.scrollToPage(1) // Navigate to Folders tab
-                        }
-                    },
+                    onNavigateToFolders = { selectedTab = 1 },
                     modifier = Modifier.fillMaxSize()
                 )
                 1 -> FoldersScreen(
