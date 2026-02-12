@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalConfiguration
@@ -236,15 +239,23 @@ fun MainScreen(
         }
     ) { paddingValues ->
         // HorizontalPager - enables swipe between tabs
-        // beyondBoundsPageCount = 4 keeps ALL 5 pages composed in memory for instant swipe
+        // beyondBoundsPageCount = 1 keeps adjacent pages composed (lighter than all 5)
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            beyondBoundsPageCount = 4, // Keep all 5 pages in memory (0 + 4 = covers all)
+            beyondBoundsPageCount = 1, // Preload 1 page each side (3 total, not all 5)
             key = { it }, // Stable key for each page
-            pageSpacing = 0.dp // No gap between pages
+            pageSpacing = 0.dp, // No gap between pages
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                snapAnimationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium // 1500f = fast snap like WhatsApp
+                ),
+                snapPositionalThreshold = 0.35f // Snap at 35% swipe (default 50%) = more responsive
+            )
         ) { page ->
             // Render screen based on page index
             when (page) {
