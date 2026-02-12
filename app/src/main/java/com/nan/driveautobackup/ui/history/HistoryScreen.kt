@@ -1,0 +1,581 @@
+package com.nan.driveautobackup.ui.history
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nan.driveautobackup.R
+import com.nan.driveautobackup.data.local.UploadLog
+import com.nan.driveautobackup.data.local.UploadStatus
+import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
+import com.nan.driveautobackup.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.*
+
+// Data class for grouped logs
+data class DateGroup(
+    val dateKey: String,        // "today", "yesterday", "2026-01-03"
+    val displayName: String,    // "Hari ini", "Kemarin", "3 Jan 2026"
+    val fullDate: String,       // "8 Jan 2026"
+    val logs: List<UploadLog>,
+    val successCount: Int,
+    val failedCount: Int
+)
+
+@Composable
+fun HistoryScreen(
+    dashboardViewModel: DashboardViewModel,
+    modifier: Modifier = Modifier
+) {
+    val recentLogs by dashboardViewModel.recentLogs.collectAsState()
+    var selectedFilter by remember { mutableStateOf(AppStrings.all) }
+    
+    // Track which date groups are expanded
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+
+    // Cached counts
+    val totalCount = remember(recentLogs) { recentLogs.size }
+    val successCount = remember(recentLogs) { recentLogs.count { it.status == UploadStatus.SUCCESS } }
+    val failedCount = remember(recentLogs) { recentLogs.count { it.status == UploadStatus.FAILED } }
+
+    // Filter logs
+    val filteredLogs = remember(selectedFilter, recentLogs) {
+        when (selectedFilter) {
+            AppStrings.success -> recentLogs.filter { it.status == UploadStatus.SUCCESS }
+            AppStrings.failed -> recentLogs.filter { it.status == UploadStatus.FAILED }
+            else -> recentLogs
+        }
+    }
+    
+    // Group logs by date
+    val groupedLogs = remember(filteredLogs) {
+        groupLogsByDate(filteredLogs)
+    }
+    
+    // Initialize expanded state - only "today" expanded by default
+    LaunchedEffect(groupedLogs) {
+        groupedLogs.forEach { group ->
+            if (!expandedGroups.containsKey(group.dateKey)) {
+                expandedGroups[group.dateKey] = group.dateKey == "today"
+            }
+        }
+    }
+
+    // Get responsive dimensions
+    val dimens = AppDimens.get()
+    
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Background),
+        contentPadding = PaddingValues(
+            start = dimens.screenPaddingHorizontal,
+            end = dimens.screenPaddingHorizontal,
+            top = dimens.screenPaddingTop,
+            bottom = dimens.screenPaddingBottom
+        )
+    ) {
+        // ============ HEADER ============
+        item(key = "header") {
+            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
+                Text(
+                    text = AppStrings.historyTitle,
+                    fontSize = dimens.titleSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Foreground
+                )
+                Text(
+                    text = AppStrings.historySubtitle,
+                    fontSize = dimens.bodySize,
+                    fontWeight = FontWeight.Medium,
+                    color = MutedForeground
+                )
+            }
+        }
+
+        // ============ SUMMARY STATS ============
+        item(key = "stats") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = dimens.sectionSpacing),
+                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
+            ) {
+                // Total File
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(dimens.cardPaddingSmall),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "$totalCount",
+                            fontSize = dimens.statNumberSize,
+                            fontWeight = FontWeight.Bold,
+                            color = Foreground
+                        )
+                        Text(
+                            text = "Total File",
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                    }
+                }
+                // Berhasil
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(dimens.cardPaddingSmall),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "$successCount",
+                            fontSize = dimens.statNumberSize,
+                            fontWeight = FontWeight.Bold,
+                            color = Foreground
+                        )
+                        Text(
+                            text = AppStrings.success,
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                    }
+                }
+                // Gagal
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(dimens.cardPaddingSmall),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "$failedCount",
+                            fontSize = dimens.statNumberSize,
+                            fontWeight = FontWeight.Bold,
+                            color = Foreground
+                        )
+                        Text(
+                            text = AppStrings.failed,
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                    }
+                }
+            }
+        }
+
+        // ============ FILTER TABS ============
+        item(key = "filters") {
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = dimens.sectionSpacing),
+                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
+            ) {
+                val filters = listOf(AppStrings.all, AppStrings.success, AppStrings.failed)
+                filters.forEach { filter ->
+                    val isSelected = selectedFilter == filter
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (isSelected) Foreground else Card)
+                            .clickable { selectedFilter = filter }
+                            .padding(horizontal = dimens.cardPadding, vertical = dimens.itemSpacingSmall)
+                    ) {
+                        Text(
+                            text = filter,
+                            fontSize = dimens.bodySize,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isSelected) Color.White else MutedForeground,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // ============ GROUPED HISTORY ============
+        groupedLogs.forEach { group ->
+            item(key = "group_${group.dateKey}") {
+                ExpandableDateCard(
+                    group = group,
+                    isExpanded = expandedGroups[group.dateKey] ?: false,
+                    onToggle = {
+                        expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
+                    }
+                )
+            }
+        }
+
+        // ============ EMPTY STATE ============
+        if (filteredLogs.isEmpty()) {
+            item(key = "empty") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_history),
+                            contentDescription = null,
+                            tint = MutedForeground,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = AppStrings.noHistory,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MutedForeground
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExpandableDateCard(
+    group: DateGroup,
+    isExpanded: Boolean,
+    onToggle: () -> Unit
+) {
+    val dimens = AppDimens.get()
+    
+    // Single Card containing header + expandable content
+    // Always has 4 rounded corners (2 top + 2 bottom)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp), // Always 8dp gap between groups
+        colors = CardDefaults.cardColors(containerColor = Card),
+        shape = RoundedCornerShape(8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column {
+            // ============ HEADER (always visible, clickable) ============
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Expand/Collapse arrow
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MutedForeground,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                
+                // Date info
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.displayName,
+                        fontSize = dimens.subtitleSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Foreground
+                    )
+                    Text(
+                        text = group.fullDate,
+                        fontSize = dimens.subtitleSize,
+                        color = MutedForeground
+                    )
+                }
+                
+                // Stats summary
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (group.successCount > 0) {
+                        Text(
+                            text = "${group.successCount} ${AppStrings.successLower}",
+                            fontSize = dimens.subtitleSize,
+                            color = Success,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    if (group.failedCount > 0) {
+                        if (group.successCount > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = "${group.failedCount} ${AppStrings.failedLower}",
+                            fontSize = dimens.subtitleSize,
+                            color = Destructive,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${group.logs.size} ${AppStrings.files}",
+                        fontSize = dimens.subtitleSize,
+                        color = MutedForeground
+                    )
+                }
+            }
+            
+            // ============ EXPANDED CONTENT (animated) ============
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Column {
+                    // Divider between header and items
+                    Divider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Border,
+                        thickness = 0.5.dp
+                    )
+                    
+                    // Log items
+                    group.logs.forEachIndexed { index, log ->
+                        val isLast = index == group.logs.lastIndex
+                        CompactLogRowInCard(log = log, showDivider = !isLast)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Log row inside the expandable card (no separate Card wrapper)
+@Composable
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean) {
+    val context = LocalContext.current
+    val dimens = AppDimens.get()
+    val isSuccess = log.status == UploadStatus.SUCCESS
+    val isFailed = log.status == UploadStatus.FAILED
+    
+    // Cached values
+    val fileSizeText = remember(log.fileSize) { formatSize(log.fileSize) }
+    val timeText = remember(log.timestamp) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(log.timestamp))
+    }
+    
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Filename + info
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = log.fileName,
+                    fontSize = dimens.subtitleSize,
+                    fontWeight = FontWeight.Medium,
+                    color = Foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "$fileSizeText  •  $timeText",
+                    fontSize = dimens.subtitleSize,
+                    color = MutedForeground
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            // Status icon
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (isSuccess) SuccessLight else if (isFailed) DestructiveLight else PrimaryLight),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isSuccess -> Icon(
+                        painter = painterResource(id = R.drawable.ic_check_circle),
+                        contentDescription = "Success",
+                        tint = Success,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    isFailed -> Icon(
+                        painter = painterResource(id = R.drawable.ic_close),
+                        contentDescription = "Failed",
+                        tint = Destructive,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    else -> CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = Primary,
+                        strokeWidth = 1.5.dp
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            // Action icon: Drive link for success, Retry for failed
+            if (isSuccess && log.driveFileId != null) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_external_link),
+                    contentDescription = "Buka di Drive",
+                    tint = Primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable {
+                            val driveUrl = "https://drive.google.com/file/d/${log.driveFileId}/view"
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(driveUrl))
+                            context.startActivity(intent)
+                        }
+                )
+            } else if (isFailed) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_refresh),
+                    contentDescription = "Coba Lagi",
+                    tint = Primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable { /* TODO: Retry upload */ }
+                )
+            } else {
+                // Placeholder to maintain alignment
+                Spacer(modifier = Modifier.size(20.dp))
+            }
+        }
+        
+        // Divider between items (not on last item)
+        if (showDivider) {
+            Divider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = Border,
+                thickness = 0.5.dp
+            )
+        }
+    }
+}
+
+// Keep old functions for backward compatibility (can be removed later)
+@Composable
+fun DateGroupHeader(
+    group: DateGroup,
+    isExpanded: Boolean,
+    onToggle: () -> Unit
+) {
+    // Redirect to new component
+    ExpandableDateCard(group = group, isExpanded = isExpanded, onToggle = onToggle)
+}
+
+
+// CompactLogRow removed - now using CompactLogRowInCard inside ExpandableDateCard
+
+
+// Group logs by date
+private fun groupLogsByDate(logs: List<UploadLog>): List<DateGroup> {
+    val today = Calendar.getInstance()
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    val displayFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
+    
+    val todayKey = dateFormat.format(today.time)
+    val yesterdayKey = dateFormat.format(yesterday.time)
+    
+    return logs
+        .groupBy { log ->
+            dateFormat.format(Date(log.timestamp))
+        }
+        .map { (dateKey, logsForDate) ->
+            val displayName = when (dateKey) {
+                todayKey -> AppStrings.today
+                yesterdayKey -> AppStrings.yesterday
+                else -> {
+                    val date = dateFormat.parse(dateKey)
+                    if (date != null) displayFormat.format(date) else dateKey
+                }
+            }
+            
+            val fullDate = try {
+                val date = dateFormat.parse(dateKey)
+                if (date != null) displayFormat.format(date) else dateKey
+            } catch (e: Exception) {
+                dateKey
+            }
+            
+            DateGroup(
+                dateKey = when (dateKey) {
+                    todayKey -> "today"
+                    yesterdayKey -> "yesterday"
+                    else -> dateKey
+                },
+                displayName = displayName,
+                fullDate = fullDate,
+                logs = logsForDate.sortedByDescending { it.timestamp },
+                successCount = logsForDate.count { it.status == UploadStatus.SUCCESS },
+                failedCount = logsForDate.count { it.status == UploadStatus.FAILED }
+            )
+        }
+        .sortedByDescending { group ->
+            when (group.dateKey) {
+                "today" -> Long.MAX_VALUE
+                "yesterday" -> Long.MAX_VALUE - 1
+                else -> try {
+                    dateFormat.parse(group.dateKey)?.time ?: 0L
+                } catch (e: Exception) { 0L }
+            }
+        }
+}
+
+// For backward compatibility
+@Composable
+fun HistoryContent(dashboardViewModel: DashboardViewModel = hiltViewModel()) =
+    HistoryScreen(modifier = Modifier, dashboardViewModel = dashboardViewModel)
+
+private fun formatSize(size: Long): String {
+    val kb = size / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format("%.1f GB", gb)
+        mb >= 1.0 -> String.format("%.1f MB", mb)
+        kb >= 1.0 -> String.format("%.1f KB", kb)
+        else -> "$size B"
+    }
+}

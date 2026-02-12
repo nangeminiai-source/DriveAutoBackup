@@ -1,0 +1,70 @@
+package com.nan.driveautobackup.di
+
+import android.content.Context
+import androidx.room.Room
+import com.nan.driveautobackup.data.local.AppDatabase
+import com.nan.driveautobackup.data.local.BackupFolderDao
+import com.nan.driveautobackup.data.local.FolderCacheDao
+import com.nan.driveautobackup.data.local.UploadLogDao
+import com.nan.driveautobackup.util.Constants
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
+        return Room.databaseBuilder(
+            context,
+            AppDatabase::class.java,
+            Constants.DATABASE_NAME
+        )
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .fallbackToDestructiveMigration() // Clear DB on schema change (fallback if migration fails)
+            .build()
+    }
+    
+    // Migration: Add createdAt column to backup_folders for stable ordering
+    private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            // Add createdAt column with default value of current timestamp
+            // Existing folders will get current time as createdAt (so they appear in current order)
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN createdAt INTEGER NOT NULL DEFAULT ${System.currentTimeMillis()}")
+        }
+    }
+    
+    // Migration: Add folder_cache table for duplicate prevention
+    private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS folder_cache (
+                    folderPath TEXT NOT NULL PRIMARY KEY,
+                    driveId TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL DEFAULT ${System.currentTimeMillis()}
+                )
+            """.trimIndent())
+        }
+    }
+
+    @Provides
+    fun provideFolderDao(database: AppDatabase): BackupFolderDao {
+        return database.folderDao()
+    }
+
+    @Provides
+    fun provideLogDao(database: AppDatabase): UploadLogDao {
+        return database.logDao()
+    }
+    
+    @Provides
+    fun provideFolderCacheDao(database: AppDatabase): FolderCacheDao {
+        return database.folderCacheDao()
+    }
+}

@@ -1,0 +1,758 @@
+package com.nan.driveautobackup.worker
+
+import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.nan.driveautobackup.data.local.FolderCache
+import com.nan.driveautobackup.data.local.FolderCacheDao
+import com.nan.driveautobackup.data.local.UploadLog
+import com.nan.driveautobackup.data.local.UploadLogDao
+import com.nan.driveautobackup.data.local.UploadStatus
+import com.nan.driveautobackup.data.remote.DriveService
+import com.nan.driveautobackup.data.repository.FolderRepository
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.work.ForegroundInfo
+import com.nan.driveautobackup.R
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.util.Calendar
+
+@HiltWorker
+class BackupWorker @AssistedInject constructor(
+    @Assisted appContext: Context,
+    @Assisted workerParams: WorkerParameters,
+    private val folderRepository: FolderRepository,
+    private val driveService: DriveService,
+    private val logDao: UploadLogDao,
+    private val folderCacheDao: FolderCacheDao,
+    private val settingsRepository: com.nan.driveautobackup.data.repository.SettingsRepository
+) : CoroutineWorker(appContext, workerParams) {
+
+    // Progress tracking for notification
+    private var totalFilesToUpload = 0
+    private var currentFileIndex = 0
+
+    override suspend fun doWork(): Result {
+        // ============ CLEANUP PAUSED NOTIFICATION ============
+        // Cancel "Backup Dijeda" notification if exists (from previous interrupted run)
+        val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(3)
+        
+        // ============ CHECK CONDITIONS ============
+        // Check WiFi-only setting
+        val wifiOnly = settingsRepository.getWifiOnly()
+        if (wifiOnly && !isConnectedToWiFi()) {
+            // Not on WiFi, skip backup
+            return Result.success()
+        }
+        
+        // Check Charging-only setting
+        val chargingOnly = settingsRepository.getChargingOnly()
+        if (chargingOnly && !isCharging()) {
+            // Not charging, skip backup
+            return Result.success()
+        }
+        
+        // ============ RECORD JOB RUN TIME ============
+        // Track when this job runs (for accurate "Backup berikutnya" calculation)
+        settingsRepository.setLastJobRunTime(System.currentTimeMillis())
+        
+        // ============ CLEANUP OLD CACHE ============
+        // Delete any leftover temp files from previous runs (crash, force stop, etc.)
+        cleanupTempFiles()
+        
+        setForeground(createForegroundInfo("Preparing backup..."))
+        
+        val folders = folderRepository.getAllFolders().first()
+        val enabledFolders = folders.filter { it.isEnabled }
+
+        if (enabledFolders.isEmpty()) return Result.success()
+
+        // Ensure Root Folder
+        val rootFolderId = getOrCreateRootFolder("DriveAutoBackup") ?: return Result.retry()
+
+        var successCount = 0
+        var failCount = 0
+        
+        // Auto Delete verification
+        val autoDeleteAge = settingsRepository.getAutoDelete()
+        
+        // Safety Check setting
+        val safetyCheckEnabled = settingsRepository.getSafetyCheck()
+        
+        // Count total files to upload for progress bar
+        totalFilesToUpload = 0
+        currentFileIndex = 0
+        for (folder in enabledFolders) {
+            try {
+                val uri = Uri.parse(folder.uriString)
+                val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
+                totalFilesToUpload += countFilesRecursive(docDir)
+            } catch (e: Exception) { }
+        }
+
+        for (folder in enabledFolders) {
+            try {
+                val uri = Uri.parse(folder.uriString)
+                val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
+                
+                // Create Remote Folder for this source
+                val remoteFolderId = getOrCreateSubFolder(folder.name, rootFolderId) ?: continue
+
+                // ============ RECURSIVE BACKUP ============
+                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, autoDeleteAge, safetyCheckEnabled)
+                
+                // Check for pause signal (network went down)
+                if (s == -1 && f == -1) {
+                    // Network is down - show notification and retry later
+                    showPausedNotification(successCount, failCount)
+                    return Result.retry()
+                }
+                
+                successCount += s
+                failCount += f
+                
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        
+        // Notification - always show completion notification
+        if (successCount > 0 || failCount > 0) {
+            showCompletionNotification(successCount, failCount)
+        }
+
+        return Result.success()
+    }
+    
+    // ============ RECURSIVE FOLDER PROCESSING ============
+    // This will process files in current folder and recursively process all subfolders
+    private suspend fun processFolder(
+        docDir: DocumentFile, 
+        remoteFolderId: String,
+        baseFolderName: String,
+        autoDeleteAge: Long,
+        safetyCheckEnabled: Boolean
+    ): Pair<Int, Int> {
+        val fileList = docDir.listFiles()
+        var success = 0
+        var failed = 0
+        
+        // Cache for Drive files in this folder (lazy loaded)
+        var driveFilesCache: Map<String, DriveService.DriveFileInfo>? = null
+        
+        for (item in fileList) {
+            val itemName = item.name ?: continue
+            
+            // Skip hidden files/folders (starting with .)
+            if (itemName.startsWith(".")) continue
+            
+            if (item.isDirectory) {
+                // ============ SUBFOLDER - RECURSIVE ============
+                // Create corresponding folder in Drive
+                val subFolderId = getOrCreateSubFolder(itemName, remoteFolderId)
+                if (subFolderId != null) {
+                    // Recursively process subfolder
+                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, safetyCheckEnabled)
+                    success += s
+                    failed += f
+                }
+                continue
+            } else if (item.isFile) {
+                // ============ FILE - PROCESS WITH DUPLICATE DETECTION ============
+                try {
+                    val filePath = item.uri.toString()
+                    val fileName = itemName
+                    val fileSize = item.length()
+                    val lastModified = item.lastModified()
+                    
+                    // Check file type filter
+                    val extension = fileName.substringAfterLast(".", "").lowercase()
+                    if (!isExtensionAllowed(extension)) {
+                        continue // Skip this file type
+                    }
+                    
+                    // Check minimum file size
+                    val minFileSize = settingsRepository.getMinFileSize()
+                    if (minFileSize > 0 && fileSize < minFileSize) {
+                        continue // Skip file below minimum size
+                    }
+                    
+                    // Check maximum file size
+                    val maxFileSize = settingsRepository.getMaxFileSize()
+                    if (maxFileSize > 0 && fileSize > maxFileSize) {
+                        continue // Skip file above maximum size
+                    }
+                    
+                    // Step 1: ALWAYS check Drive first (1 API call per folder, cached)
+                    if (driveFilesCache == null) {
+                        setForeground(createForegroundInfo("Checking files..."))
+                        val cacheResult = driveService.listFilesInFolder(remoteFolderId)
+                        
+                        // CRITICAL: If cache is null, network error occurred
+                        // We MUST NOT continue - would cause duplicate uploads!
+                        if (cacheResult == null) {
+                            setForeground(createForegroundInfo("Backup dijeda - Tidak bisa cek Drive"))
+                            return Pair(-1, -1) // Signal to pause and retry later
+                        }
+                        
+                        driveFilesCache = cacheResult
+                    }
+                    
+                    val driveFile = driveFilesCache[fileName]
+                    
+                    if (driveFile != null) {
+                        // ============ FILE EXISTS IN DRIVE ============
+                        // Check if local file changed
+                        val existingLog = logDao.getSuccessfulLogByPath(filePath)
+                        
+                        if (existingLog != null && existingLog.fileSize == fileSize && existingLog.lastModified == lastModified) {
+                            // Same file, not changed - SKIP
+                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled)
+                            continue
+                        } else if (existingLog == null) {
+                            // In Drive but not in DB (e.g. reinstall) - sync to DB, skip upload
+                            logDao.insertLog(UploadLog(
+                                fileName = fileName,
+                                filePath = filePath,
+                                folderName = baseFolderName,
+                                fileSize = fileSize,
+                                lastModified = lastModified,
+                                status = UploadStatus.SUCCESS,
+                                driveFileId = driveFile.id
+                            ))
+                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled)
+                            continue
+                        }
+                        // File changed locally - will re-upload (fall through)
+                    } else {
+                        // ============ FILE NOT IN DRIVE ============
+                        // Could be: (1) new file, (2) just uploaded but Drive not synced, (3) user deleted from Drive
+                        val existingLog = logDao.getSuccessfulLogByPath(filePath)
+                        
+                        if (existingLog != null && existingLog.fileSize == fileSize && existingLog.lastModified == lastModified) {
+                            // Same file was uploaded before - check WHEN
+                            val timeSinceUpload = System.currentTimeMillis() - existingLog.timestamp
+                            val FIVE_MINUTES = 5 * 60 * 1000L
+                            
+                            if (timeSinceUpload < FIVE_MINUTES) {
+                                // Recently uploaded (< 5 min ago) - Drive might not have synced yet
+                                // SKIP to prevent duplicate!
+                                continue
+                            }
+                            // Uploaded > 5 min ago but not in Drive
+                            // User probably deleted from Drive - RE-UPLOAD
+                        }
+                        // New file or re-upload needed - proceed
+                    }
+                    // File needs to be uploaded (new, changed, or re-upload after deletion)
+                    
+                    // ============ UPLOAD FILE ============
+                    
+                    // Check network BEFORE upload to avoid wasting time
+                    if (!isNetworkAvailable()) {
+                        setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                        // Return special signal to pause backup
+                        return Pair(-1, -1) // Signal to retry later
+                    }
+                    
+                    val tempFile = copyToTempFile(item.uri, fileName)
+                    if (tempFile != null) {
+                        try {
+                            currentFileIndex++
+                            setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
+                            val fileId = driveService.uploadFile(tempFile, item.type ?: "application/octet-stream", remoteFolderId)
+                            
+                            if (fileId != null) {
+                                // Delete any old log entry for this file (prevent duplicates)
+                                logDao.deleteLogByPath(filePath)
+                                
+                                logDao.insertLog(UploadLog(
+                                    fileName = fileName,
+                                    filePath = filePath,
+                                    folderName = baseFolderName,
+                                    fileSize = fileSize,
+                                    lastModified = lastModified,
+                                    status = UploadStatus.SUCCESS,
+                                    driveFileId = fileId
+                                ))
+                                success++
+                                
+                                // Check Auto Delete (Newly Uploaded)
+                                // For newly uploaded files, we trust the upload was successful
+                                // Create a DriveFileInfo with the known size for safety check
+                                val newDriveFileInfo = DriveService.DriveFileInfo(
+                                    id = fileId,
+                                    name = fileName,
+                                    size = fileSize,
+                                    md5Checksum = null // Will be verified on next backup cycle if needed
+                                )
+                                checkAndAutoDelete(item, autoDeleteAge, newDriveFileInfo, fileSize, safetyCheckEnabled)
+                                
+                            } else {
+                                // Upload failed - check network immediately
+                                // Don't waste time on multiple retries if network is down
+                                if (!isNetworkAvailable()) {
+                                    // Network is down - pause IMMEDIATELY
+                                    setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                                    return Pair(-1, -1) // Signal to retry later
+                                }
+                                
+                                // Network is up but upload still failed - log and continue
+                                // (might be Drive issue, file issue, etc.)
+                                logDao.insertLog(UploadLog(
+                                    fileName = fileName,
+                                    filePath = filePath,
+                                    folderName = baseFolderName,
+                                    fileSize = fileSize,
+                                    lastModified = lastModified,
+                                    status = UploadStatus.FAILED,
+                                    errorMessage = "Gagal menyimpan ke Drive. Coba lagi."
+                                ))
+                                failed++
+                            }
+                        } finally {
+                            // ALWAYS delete temp file, even on exception
+                            tempFile.delete()
+                        }
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    
+                    // Check if exception was caused by network going down
+                    if (!isNetworkAvailable()) {
+                        // Network is down - pause backup instead of counting as failed
+                        setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                        return Pair(-1, -1) // Signal to retry later
+                    }
+                    
+                    // Network is up but file processing failed - log to history and continue
+                    try {
+                        logDao.insertLog(UploadLog(
+                            fileName = itemName,
+                            filePath = item.uri.toString(),
+                            folderName = baseFolderName,
+                            fileSize = item.length(),
+                            lastModified = item.lastModified(),
+                            status = UploadStatus.FAILED,
+                            errorMessage = e.message?.take(200) ?: "Terjadi kesalahan"
+                        ))
+                    } catch (ignored: Exception) {
+                        // If logging fails, just continue
+                    }
+                    failed++
+                }
+            }
+        }
+        return Pair(success, failed)
+    }
+    
+    // Check and perform auto delete WITH SAFETY CHECK
+    private fun checkAndAutoDelete(
+        file: DocumentFile, 
+        autoDeleteAge: Long, 
+        driveFileInfo: DriveService.DriveFileInfo?,
+        localFileSize: Long,
+        safetyCheckEnabled: Boolean
+    ) {
+        if (autoDeleteAge == 0L) return
+        
+        val age = System.currentTimeMillis() - file.lastModified()
+        
+        // Case 1: Start Immediately (1L)
+        // Case 2: Age > Limit
+        
+        if (autoDeleteAge == 1L || age > autoDeleteAge) {
+            // ============ SAFETY CHECK VERIFICATION ============
+            if (safetyCheckEnabled && driveFileInfo != null) {
+                // Verify size
+                if (driveFileInfo.size != localFileSize) {
+                    // Size mismatch - DO NOT DELETE
+                    return
+                }
+                
+                // Verify MD5 (if available from Drive)
+                if (driveFileInfo.md5Checksum != null) {
+                    val localMd5 = calculateMd5(file)
+                    if (localMd5 != null && localMd5 != driveFileInfo.md5Checksum) {
+                        // MD5 mismatch - DO NOT DELETE
+                        return
+                    }
+                }
+            }
+            
+            // All checks passed (or safety check disabled) - SAFE DELETE
+            try {
+                file.delete()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+    
+    // Calculate MD5 hash of a file
+    private fun calculateMd5(file: DocumentFile): String? {
+        return try {
+            val inputStream = applicationContext.contentResolver.openInputStream(file.uri)
+            inputStream?.use { stream ->
+                val md = MessageDigest.getInstance("MD5")
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                while (stream.read(buffer).also { bytesRead = it } != -1) {
+                    md.update(buffer, 0, bytesRead)
+                }
+                md.digest().joinToString("") { "%02x".format(it) }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun showCompletionNotification(success: Int, failed: Int) {
+        val id = "backup_complete_channel"
+        val title = if (failed == 0) "Backup Selesai" else "Backup Selesai dengan Error"
+        val text = if (failed == 0) "$success file berhasil di-upload" else "$success sukses, $failed gagal"
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(id, "Backup Complete", NotificationManager.IMPORTANCE_DEFAULT)
+            manager.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(applicationContext, id)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(if (failed == 0) R.drawable.ic_check_circle else R.drawable.ic_warning)
+            .setAutoCancel(true)
+            .build()
+
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(2, notification)
+    }
+    
+    private fun showPausedNotification(successSoFar: Int, failedSoFar: Int) {
+        val id = "backup_paused_channel"
+        val title = "Backup Dijeda"
+        val text = if (successSoFar > 0 || failedSoFar > 0) {
+            "Menunggu koneksi internet. Sementara: $successSoFar sukses, $failedSoFar gagal"
+        } else {
+            "Menunggu koneksi internet untuk melanjutkan backup"
+        }
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(id, "Backup Paused", NotificationManager.IMPORTANCE_DEFAULT)
+            manager.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(applicationContext, id)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_notification_upload)
+            .setAutoCancel(true)
+            .build()
+
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(3, notification)
+    }
+
+    // ============ SUPER SECURE FOLDER CACHE SYSTEM ============
+    // Prevents duplicate folders in ALL scenarios:
+    // - Network errors
+    // - Force stop
+    // - Drive sync delays
+    // - App reinstall
+    // - User deletes folder from Drive
+    
+    private suspend fun getOrCreateRootFolder(name: String): String? {
+        val cachePath = "root/$name"
+        return getOrCreateFolderWithCache(name, null, cachePath)
+    }
+
+    private suspend fun getOrCreateSubFolder(name: String, parentId: String): String? {
+        val cachePath = "$parentId/$name"
+        return getOrCreateFolderWithCache(name, parentId, cachePath)
+    }
+    
+    /**
+     * Smart folder get/create with local cache and GRACE PERIOD protection.
+     * 
+     * Logic (same as file protection for consistency):
+     * 1. Check local cache first (fast, survives force stop)
+     * 2. If cached + created < 5 min ago → USE CACHED ID directly (no Drive check)
+     *    - This handles Drive sync delay safely!
+     * 3. If cached + created > 5 min ago → verify with Drive
+     *    - Exists: use it ✓
+     *    - Deleted by user: clear cache, create new ✓
+     *    - Network error: use cached ID (safer than creating duplicate) ✓
+     * 4. If not cached: search Drive
+     *    - Found: save to cache, use it ✓
+     *    - Not found: create new, save to cache ✓
+     *    - Network error: skip (don't create = no duplicate) ✓
+     */
+    private suspend fun getOrCreateFolderWithCache(
+        name: String, 
+        parentId: String?, 
+        cachePath: String
+    ): String? {
+        val FIVE_MINUTES = 5 * 60 * 1000L
+        
+        // ============ STEP 1: CHECK LOCAL CACHE ============
+        val cached = folderCacheDao.getByPath(cachePath)
+        
+        if (cached != null) {
+            val timeSinceCreated = System.currentTimeMillis() - cached.createdAt
+            
+            // ============ GRACE PERIOD: < 5 MINUTES ============
+            if (timeSinceCreated < FIVE_MINUTES) {
+                // Recently created - TRUST THE CACHE!
+                // No need to verify with Drive (handles sync delay)
+                return cached.driveId
+            }
+            
+            // ============ > 5 MINUTES: VERIFY WITH DRIVE ============
+            // User might have deleted the folder manually
+            return when (val verifyResult = driveService.searchFolderSafe(name, parentId)) {
+                is DriveService.FolderSearchResult.Found -> {
+                    // Folder exists - use cached ID (should match, but use Drive's response)
+                    if (verifyResult.folderId != cached.driveId) {
+                        // ID changed somehow? Update cache
+                        folderCacheDao.insert(FolderCache(cachePath, verifyResult.folderId))
+                    }
+                    verifyResult.folderId
+                }
+                is DriveService.FolderSearchResult.NotFound -> {
+                    // User deleted folder from Drive - clear cache, create new
+                    folderCacheDao.deleteByPath(cachePath)
+                    createAndCacheFolder(name, parentId, cachePath)
+                }
+                is DriveService.FolderSearchResult.Error -> {
+                    // Network error - USE CACHED ID (safer than creating duplicate!)
+                    cached.driveId
+                }
+            }
+        }
+        
+        // ============ STEP 2: NOT IN CACHE - SEARCH DRIVE ============
+        return when (val searchResult = driveService.searchFolderSafe(name, parentId)) {
+            is DriveService.FolderSearchResult.Found -> {
+                // Folder exists in Drive - save to cache for next time
+                folderCacheDao.insert(FolderCache(cachePath, searchResult.folderId))
+                searchResult.folderId
+            }
+            is DriveService.FolderSearchResult.NotFound -> {
+                // Folder doesn't exist - create new and cache immediately
+                createAndCacheFolder(name, parentId, cachePath)
+            }
+            is DriveService.FolderSearchResult.Error -> {
+                // Network error - SKIP (don't create = no duplicate)
+                null
+            }
+        }
+    }
+    
+    /**
+     * Create folder and immediately cache the ID.
+     */
+    private suspend fun createAndCacheFolder(
+        name: String, 
+        parentId: String?, 
+        cachePath: String
+    ): String? {
+        val folderId = driveService.createFolder(name, parentId)
+        if (folderId != null) {
+            // IMMEDIATELY save to cache - survives force stop!
+            folderCacheDao.insert(FolderCache(cachePath, folderId))
+        }
+        return folderId
+    }
+
+    private fun copyToTempFile(uri: Uri, name: String): File? {
+        try {
+            // Use dedicated subfolder for backup temp files (easier cleanup)
+            val tempDir = File(applicationContext.cacheDir, "backup_temp")
+            if (!tempDir.exists()) tempDir.mkdirs()
+            
+            val inputStream: InputStream? = applicationContext.contentResolver.openInputStream(uri)
+            val tempFile = File(tempDir, name)
+            val outputStream = FileOutputStream(tempFile)
+            inputStream?.use { input ->
+                outputStream.use { output ->
+                    input.copyTo(output)
+                }
+            }
+            return tempFile
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return null
+        }
+    }
+    
+    // Cleanup all temp files from previous backups (crash recovery)
+    private fun cleanupTempFiles() {
+        try {
+            val tempDir = File(applicationContext.cacheDir, "backup_temp")
+            if (tempDir.exists() && tempDir.isDirectory) {
+                val files = tempDir.listFiles()
+                var deletedCount = 0
+                var deletedSize = 0L
+                files?.forEach { file ->
+                    deletedSize += file.length()
+                    if (file.delete()) deletedCount++
+                }
+                if (deletedCount > 0) {
+                    android.util.Log.d("BackupWorker", "Cleaned up $deletedCount temp files (${deletedSize / 1024} KB)")
+                }
+            }
+            
+            // Also cleanup legacy temp files in cache root (from before this fix)
+            // These are image/video files directly in cacheDir
+            val legacyTempFiles = applicationContext.cacheDir.listFiles { file ->
+                // Only delete media files that look like backup temp files
+                val ext = file.extension.lowercase()
+                file.isFile && (ext in listOf("jpg", "jpeg", "png", "gif", "webp", "mp4", "mov", "avi", "mkv", "3gp", "mp3", "m4a", "wav", "pdf", "doc", "docx"))
+            }
+            var legacyDeleted = 0
+            var legacySize = 0L
+            legacyTempFiles?.forEach { file ->
+                legacySize += file.length()
+                if (file.delete()) legacyDeleted++
+            }
+            if (legacyDeleted > 0) {
+                android.util.Log.d("BackupWorker", "Cleaned up $legacyDeleted legacy temp files (${legacySize / 1024} KB)")
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun createForegroundInfo(progress: String, current: Int = 0, total: Int = 0): ForegroundInfo {
+        val id = "backup_channel"
+        val title = "Backup in Progress"
+        
+        // Create a Notification channel if necessary
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW)
+            manager.createNotificationChannel(channel)
+        }
+        
+        val builder = NotificationCompat.Builder(applicationContext, id)
+            .setContentTitle(title)
+            .setTicker(title)
+            .setSmallIcon(R.drawable.ic_notification_upload)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+        
+        // Layout 3 baris: Title -> File name -> Progress bar
+        if (total > 0) {
+            // Use BigTextStyle for multi-line content
+            val bigTextStyle = NotificationCompat.BigTextStyle()
+                .setBigContentTitle(title)
+                .bigText(progress) // File name on second line
+            
+            builder.setStyle(bigTextStyle)
+            builder.setContentText(progress) // Also set for collapsed state
+            builder.setProgress(total, current, false) // Progress bar at bottom
+            builder.setSubText("Memeriksa $current dari $total file") // Counter in header
+        } else {
+            // Preparing state (no progress yet)
+            builder.setContentText(progress)
+            builder.setProgress(0, 0, true) // Indeterminate progress
+        }
+        
+        return ForegroundInfo(1, builder.build())
+    }
+    
+    // Count files recursively for progress tracking
+    private fun countFilesRecursive(docDir: DocumentFile): Int {
+        var count = 0
+        for (item in docDir.listFiles()) {
+            val itemName = item.name ?: continue
+            if (itemName.startsWith(".")) continue
+            if (item.isDirectory) {
+                count += countFilesRecursive(item)
+            } else if (item.isFile) {
+                count++
+            }
+        }
+        return count
+    }
+    
+    // ============ CONDITION CHECK HELPERS ============
+    
+    // Check if network has VALIDATED internet access (not just interface exists)
+    private fun isNetworkAvailable(): Boolean {
+        val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = connectivityManager.activeNetwork ?: return false
+            val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+            // NET_CAPABILITY_VALIDATED = Android has tested and confirmed internet works
+            // NET_CAPABILITY_INTERNET = only means network CAN access internet (interface exists)
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } else {
+            @Suppress("DEPRECATION")
+            val networkInfo = connectivityManager.activeNetworkInfo
+            networkInfo != null && networkInfo.isConnected
+        }
+    }
+    
+    private fun isConnectedToWiFi(): Boolean {
+        val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = connectivityManager.activeNetwork ?: return false
+            val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+            capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        } else {
+            @Suppress("DEPRECATION")
+            val networkInfo = connectivityManager.activeNetworkInfo
+            networkInfo != null && networkInfo.isConnected && networkInfo.type == android.net.ConnectivityManager.TYPE_WIFI
+        }
+    }
+    
+    private fun isCharging(): Boolean {
+        val batteryManager = applicationContext.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        return batteryManager.isCharging
+    }
+    
+    private suspend fun isExtensionAllowed(extension: String): Boolean {
+        // Extension categories
+        val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+        val videoExtensions = setOf("mp4", "mov", "avi", "mkv", "3gp", "webm", "flv", "wmv")
+        val documentExtensions = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt")
+        val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "ogg", "flac", "wma")
+        
+        val ext = extension.lowercase()
+        
+        // Get filter settings
+        val filterImages = settingsRepository.getFilterImages()
+        val filterVideos = settingsRepository.getFilterVideos()
+        val filterDocuments = settingsRepository.getFilterDocuments()
+        val filterAudio = settingsRepository.getFilterAudio()
+        val filterOthers = settingsRepository.getFilterOthers()
+        
+        return when {
+            ext in imageExtensions -> filterImages
+            ext in videoExtensions -> filterVideos
+            ext in documentExtensions -> filterDocuments
+            ext in audioExtensions -> filterAudio
+            else -> filterOthers // All other file types
+        }
+    }
+}

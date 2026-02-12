@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Background color: Green-600 (#16A34A) -->
+    <item android:drawable="@color/splash_green"/>
+    
+    <!-- Centered logo - using bitmap for Android 5 compatibility -->
+    <!-- Note: android:width/height not supported on API < 23 -->
+    <item android:gravity="center">
+        <bitmap
+            android:src="@drawable/ic_splash_logo_new"
+            android:gravity="center"/>
+    </item>
+</layer-list>

@@ -1,0 +1,455 @@
+package com.nan.driveautobackup.ui.folders
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nan.driveautobackup.R
+import com.nan.driveautobackup.data.local.BackupFolder
+import com.nan.driveautobackup.ui.components.CustomSwitch
+import com.nan.driveautobackup.ui.theme.*
+
+@Composable
+fun FoldersScreen(
+    viewModel: FoldersViewModel,
+    modifier: Modifier = Modifier
+) {
+    val folders by viewModel.folders.collectAsState()
+    val context = LocalContext.current
+    
+    // Cached computed values - only recalculate when folders change
+    val enabledCount = remember(folders) { folders.count { it.isEnabled } }
+    val totalCount = remember(folders) { folders.size }
+    val totalFiles = remember(folders) { folders.sumOf { it.totalFiles.coerceAtLeast(0) } }
+    
+    // Delete confirmation dialog state
+    var folderToDelete by remember { mutableStateOf<BackupFolder?>(null) }
+
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.addFolder(uri, context.contentResolver)
+        }
+    }
+    
+    // Delete Confirmation Dialog
+    folderToDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToDelete = null },
+            containerColor = Card,
+            shape = RoundedCornerShape(8.dp),
+            title = {
+                Text(
+                    text = "Hapus Folder?",
+                    fontWeight = FontWeight.Bold,
+                    color = Foreground
+                )
+            },
+            text = {
+                Text(
+                    text = "Folder \"${folder.name.substringAfterLast("/").substringAfterLast(":")}\" akan dihapus dari daftar backup. File di folder tidak akan dihapus.",
+                    color = MutedForeground,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.removeFolder(folder, context.contentResolver)
+                        folderToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("Hapus", color = Color.White)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { folderToDelete = null },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
+    // Get responsive dimensions
+    val dimens = AppDimens.get()
+    
+    // LazyColumn untuk performa optimal - hanya render item yang visible
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Background),
+        contentPadding = PaddingValues(
+            start = dimens.screenPaddingHorizontal,
+            end = dimens.screenPaddingHorizontal,
+            top = dimens.screenPaddingTop,
+            bottom = dimens.screenPaddingBottom
+        )
+    ) {
+        // ============ HEADER ============
+        item {
+            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
+                Text(
+                    text = AppStrings.foldersTitle,
+                    fontSize = dimens.titleSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Foreground
+                )
+                Text(
+                    text = AppStrings.foldersSubtitle,
+                    fontSize = dimens.bodySize,
+                    fontWeight = FontWeight.Medium,
+                    color = MutedForeground
+                )
+            }
+        }
+
+        // ============ STATS CARDS - 2 cards side by side ============
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = dimens.sectionSpacing),
+                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+            ) {
+                // Card 1: Folder Aktif
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(dimens.cardPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = AppStrings.activeFoldersLabel,
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$enabledCount",
+                                fontSize = dimens.statNumberSize,
+                                fontWeight = FontWeight.Bold,
+                                color = Foreground
+                            )
+                            Text(
+                                text = " / $totalCount",
+                                fontSize = dimens.bodySize,
+                                color = MutedForeground,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                    }
+                }
+                
+                // Card 2: Total File
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(dimens.cardPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = AppStrings.totalFile,
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "$totalFiles",
+                            fontSize = dimens.statNumberSize,
+                            fontWeight = FontWeight.Bold,
+                            color = Foreground
+                        )
+                    }
+                }
+            }
+        }
+
+        // ============ ADD FOLDER BUTTON ============
+        item {
+            Button(
+                onClick = { launcher.launch(null) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(dimens.buttonHeight),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_plus),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(dimens.iconSize)
+                    )
+                    Spacer(modifier = Modifier.width(dimens.itemSpacingSmall))
+                    Text(
+                        text = AppStrings.addFolder,
+                        fontSize = dimens.buttonTextSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(dimens.sectionSpacing))
+        }
+
+        // ============ FOLDER LIST ============
+        items(folders, key = { it.uriString }) { folder ->
+            FolderCard(
+                folder = folder,
+                onToggle = { viewModel.toggleFolder(folder) },
+                onRefresh = { viewModel.refreshFolder(folder) },
+                onDelete = { folderToDelete = folder }  // Show confirmation instead of direct delete
+            )
+        }
+
+        // ============ EMPTY STATE ============
+        if (folders.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = dimens.sectionSpacing * 2),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_folder),
+                            contentDescription = null,
+                            tint = MutedForeground,
+                            modifier = Modifier.size(dimens.buttonHeight)
+                        )
+                        Spacer(modifier = Modifier.height(dimens.sectionSpacing))
+                        Text(
+                            text = AppStrings.noFolders,
+                            fontSize = dimens.sectionHeaderSize,
+                            fontWeight = FontWeight.Medium,
+                            color = MutedForeground
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FolderCard(
+    folder: BackupFolder,
+    onToggle: () -> Unit,
+    onRefresh: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val dimens = AppDimens.get()
+    
+    // Cached icon styling - only recalculate when folder name changes
+    val (iconBg, iconTint, iconRes) = remember(folder.name) {
+        when {
+            folder.name.contains("WhatsApp", ignoreCase = true) && folder.name.contains("Image", ignoreCase = true) ->
+                Triple(GreenLight, GreenDark, R.drawable.ic_whatsapp)
+            folder.name.contains("WhatsApp", ignoreCase = true) && folder.name.contains("Video", ignoreCase = true) ->
+                Triple(RedLight, RedDark, R.drawable.ic_video)
+            folder.name.contains("WhatsApp", ignoreCase = true) ->
+                Triple(GreenLight, GreenDark, R.drawable.ic_whatsapp)
+            folder.name.contains("Camera", ignoreCase = true) || folder.name.contains("DCIM", ignoreCase = true) ->
+                Triple(BlueLight, BlueDark, R.drawable.ic_camera)
+            folder.name.contains("Download", ignoreCase = true) ->
+                Triple(PurpleLight, PurpleDark, R.drawable.ic_download)
+            else -> Triple(PrimaryLight, Primary, R.drawable.ic_folder)
+        }
+    }
+
+    // Cached display name and path
+    val displayName = remember(folder.name) { 
+        folder.name.substringAfterLast("/").substringAfterLast(":").ifEmpty { folder.name } 
+    }
+    val pathDisplay = remember(folder.uriString) {
+        val rawPath = android.net.Uri.parse(folder.uriString).lastPathSegment ?: ""
+        when {
+            // home: alone = Documents root
+            rawPath == "home:" -> "Documents"
+            // home:xxx = Documents/xxx
+            rawPath.startsWith("home:") -> "Documents/${rawPath.removePrefix("home:")}"
+            // primary:xxx = just xxx (e.g., DCIM/Camera, Download)
+            rawPath.startsWith("primary:") -> rawPath.removePrefix("primary:")
+            // fallback: just show as-is
+            else -> rawPath.replace(":", "/")
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = dimens.itemSpacing),
+        colors = CardDefaults.cardColors(containerColor = Card),
+        shape = RoundedCornerShape(8.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // No elevation for smooth scroll
+    ) {
+        Column(modifier = Modifier.padding(dimens.cardPadding)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Icon
+                Box(
+                    modifier = Modifier
+                        .size(dimens.avatarSize)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(dimens.iconSize)
+                    )
+                }
+                Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
+                // Info
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayName,
+                        fontSize = dimens.sectionHeaderSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = pathDisplay,
+                        fontSize = dimens.subtitleSize,
+                        color = MutedForeground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // Toggle
+                CustomSwitch(
+                    checked = folder.isEnabled,
+                    onCheckedChange = { onToggle() }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Stats row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Show "Menghitung..." with animated dots if calculating (-1)
+                if (folder.totalFiles == -1) {
+                    var dots by remember { mutableStateOf("") }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            dots = ""
+                            kotlinx.coroutines.delay(300)
+                            dots = "."
+                            kotlinx.coroutines.delay(300)
+                            dots = ".."
+                            kotlinx.coroutines.delay(300)
+                            dots = "..."
+                            kotlinx.coroutines.delay(300)
+                        }
+                    }
+                    Text(
+                        text = "Menghitung$dots",
+                        fontSize = dimens.subtitleSize,
+                        color = Primary
+                    )
+                } else {
+                    Text(
+                        text = "${folder.totalFiles} file  •  ${formatSize(folder.totalSize)}",
+                        fontSize = dimens.subtitleSize,
+                        color = MutedForeground
+                    )
+                }
+                Row {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_refresh),
+                        contentDescription = "Refresh",
+                        tint = Primary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { onRefresh() }
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_trash),
+                        contentDescription = "Delete",
+                        tint = Destructive,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { onDelete() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// For backward compatibility
+@Composable
+fun FoldersContent(viewModel: FoldersViewModel = hiltViewModel()) = FoldersScreen(modifier = Modifier, viewModel = viewModel)
+
+@Composable
+fun PremiumFolderItem(folder: BackupFolder, onToggle: () -> Unit, onRefresh: () -> Unit = {}, onDelete: () -> Unit) =
+    FolderCard(folder, onToggle, onRefresh, onDelete)
+
+private fun formatSize(size: Long): String {
+    val kb = size / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format("%.1f GB", gb)
+        mb >= 1.0 -> String.format("%.1f MB", mb)
+        kb >= 1.0 -> String.format("%.1f KB", kb)
+        else -> "$size B"
+    }
+}
