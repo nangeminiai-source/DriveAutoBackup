@@ -82,7 +82,7 @@ private object CompactDimens : Dimensions {
     // Screen padding - reduced for more content space
     override val screenPaddingHorizontal = 14.dp
     override val screenPaddingTop = 14.dp
-    override val screenPaddingBottom = 56.dp
+    override val screenPaddingBottom = 14.dp
     
     // Font sizes - scaled down for small screens
     override val titleSize = 22.sp
@@ -134,7 +134,7 @@ private object MediumDimens : Dimensions {
     // Screen padding
     override val screenPaddingHorizontal = 18.dp
     override val screenPaddingTop = 16.dp
-    override val screenPaddingBottom = 60.dp
+    override val screenPaddingBottom = 16.dp
     
     // Font sizes
     override val titleSize = 24.sp
@@ -187,7 +187,7 @@ private object ExpandedDimens : Dimensions {
     // Screen padding - current values
     override val screenPaddingHorizontal = 20.dp
     override val screenPaddingTop = 16.dp
-    override val screenPaddingBottom = 60.dp
+    override val screenPaddingBottom = 16.dp
     
     // Font sizes - ORIGINAL VALUES for large screens
     override val titleSize = 26.sp
