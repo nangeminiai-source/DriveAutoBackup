@@ -34,6 +34,8 @@ import com.nan.driveautobackup.ui.account.AccountScreen
 import androidx.compose.ui.graphics.Color
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 
 data class NavItem(
     val label: String,
@@ -62,30 +64,30 @@ fun getResponsiveNavSizes(): ResponsiveNavSizes {
     
     return when {
         screenWidth < 360 -> ResponsiveNavSizes(
-            iconSize = 18.dp,
-            fontSize = 11.sp,  // Increased from 9sp for readability
-            horizontalPadding = 6.dp,
-            verticalPadding = 4.dp,
+            iconSize = 22.dp,
+            fontSize = 11.sp,
+            horizontalPadding = 4.dp,
+            verticalPadding = 6.dp,
             spacerHeight = 2.dp,
-            navbarVerticalPadding = 4.dp,
+            navbarVerticalPadding = 8.dp,
             cornerRadius = 16.dp
         )
         screenWidth < 400 -> ResponsiveNavSizes(
-            iconSize = 20.dp,
-            fontSize = 12.sp,  // Increased from 10sp for readability
-            horizontalPadding = 8.dp,
-            verticalPadding = 6.dp,
+            iconSize = 24.dp,
+            fontSize = 12.sp,
+            horizontalPadding = 4.dp,
+            verticalPadding = 8.dp,
             spacerHeight = 3.dp,
-            navbarVerticalPadding = 5.dp,
+            navbarVerticalPadding = 10.dp,
             cornerRadius = 18.dp
         )
         else -> ResponsiveNavSizes(
-            iconSize = 24.dp,
-            fontSize = 12.sp,  // Increased from 11sp for consistency
-            horizontalPadding = 12.dp,
-            verticalPadding = 8.dp,
+            iconSize = 26.dp,
+            fontSize = 12.sp,
+            horizontalPadding = 8.dp,
+            verticalPadding = 10.dp,
             spacerHeight = 4.dp,
-            navbarVerticalPadding = 6.dp,
+            navbarVerticalPadding = 10.dp,
             cornerRadius = 20.dp
         )
     }
@@ -253,6 +255,23 @@ fun NavBarItem(
     onClick: () -> Unit,
     sizes: ResponsiveNavSizes
 ) {
+    // Smooth color animations for tab transitions
+    val iconTint by animateColorAsState(
+        targetValue = if (isSelected) Primary else MutedForeground,
+        animationSpec = tween(200),
+        label = "navIconTint"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSelected) Primary else MutedForeground,
+        animationSpec = tween(200),
+        label = "navLabelColor"
+    )
+    val pillColor by animateColorAsState(
+        targetValue = if (isSelected) Primary.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = tween(250),
+        label = "navPillColor"
+    )
+
     Column(
         modifier = Modifier
             .clickable(
@@ -262,18 +281,27 @@ fun NavBarItem(
             .padding(horizontal = sizes.horizontalPadding, vertical = sizes.verticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            painter = painterResource(id = item.iconRes),
-            contentDescription = item.label,
-            tint = if (isSelected) Primary else MutedForeground,
-            modifier = Modifier.size(sizes.iconSize)
-        )
+        // WhatsApp-style pill indicator behind active icon
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(pillColor)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(id = item.iconRes),
+                contentDescription = item.label,
+                tint = iconTint,
+                modifier = Modifier.size(sizes.iconSize)
+            )
+        }
         Spacer(modifier = Modifier.height(sizes.spacerHeight))
         Text(
             text = item.label,
             fontSize = sizes.fontSize,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected) Primary else MutedForeground
+            fontWeight = FontWeight.Medium, // Same weight always — prevents text shift
+            color = labelColor
         )
     }
 }
