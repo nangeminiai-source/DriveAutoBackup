@@ -159,7 +159,7 @@ fun MainScreen(
                     )
                     .clip(RoundedCornerShape(topStart = sizes.cornerRadius, topEnd = sizes.cornerRadius))
                     .background(Card)
-                    .padding(horizontal = 4.dp, vertical = sizes.navbarVerticalPadding)
+                    .padding(horizontal = 4.dp) // NO vertical padding here — handled inside NavBarItem
             ) {
                 Row(
                     modifier = Modifier
@@ -282,7 +282,7 @@ fun NavBarItem(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onClick() }
-            .padding(vertical = sizes.verticalPadding),
+            .padding(vertical = sizes.verticalPadding + sizes.navbarVerticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
