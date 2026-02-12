@@ -46,6 +46,12 @@ class BackupWorker @AssistedInject constructor(
     private var currentFileIndex = 0
 
     override suspend fun doWork(): Result {
+        // ============ CHECK LOGIN STATUS ============
+        // If no user is signed in, skip backup silently (e.g. after logout)
+        val account = com.google.android.gms.auth.api.signin.GoogleSignIn
+            .getLastSignedInAccount(applicationContext)
+        if (account == null) return Result.success()
+        
         // ============ CLEANUP PAUSED NOTIFICATION ============
         // Cancel "Backup Dijeda" notification if exists (from previous interrupted run)
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
