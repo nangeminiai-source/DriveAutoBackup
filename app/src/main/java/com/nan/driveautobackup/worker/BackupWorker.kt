@@ -246,7 +246,7 @@ class BackupWorker @AssistedInject constructor(
                             checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled)
                             continue
                         }
-                        // File changed locally - will re-upload (fall through)
+                        // File changed locally - will UPDATE existing file (not create duplicate)
                     } else {
                         // ============ FILE NOT IN DRIVE ============
                         // Could be: (1) new file, (2) just uploaded but Drive not synced, (3) user deleted from Drive
@@ -268,6 +268,8 @@ class BackupWorker @AssistedInject constructor(
                         // New file or re-upload needed - proceed
                     }
                     // File needs to be uploaded (new, changed, or re-upload after deletion)
+                    // If file exists in Drive and was changed, use UPDATE instead of CREATE
+                    val existingDriveFileId = driveFile?.id
                     
                     // ============ UPLOAD FILE ============
                     
@@ -291,28 +293,17 @@ class BackupWorker @AssistedInject constructor(
                         val inputStream = applicationContext.contentResolver.openInputStream(item.uri)
                         if (inputStream != null) {
                             // Show initial notification
-                            val initNotification = createProgressNotification("Uploading $fileName", 0, 100)
+                            val actionLabel = if (existingDriveFileId != null) "Updating" else "Uploading"
+                            val initNotification = createProgressNotification("$actionLabel $fileName", 0, 100)
                             val initMgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                             initMgr.notify(1, initNotification)
                             
                             // Progress callback (reused by both fresh and resume paths)
-                            // Also handles debug signals: -1=resume offset info, -2=error status
                             val progressCallback = { bytesUploaded: Long, totalBytes: Long ->
-                                if (bytesUploaded == -1L) {
-                                    // Debug: show resume offset 
-                                    val debugText = "[DEBUG] Google bilang sudah ${formatFileSize(totalBytes)} terupload"
-                                    val notification = createProgressNotification(debugText, 0, 100)
-                                    val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                    mgr.notify(1, notification)
-                                } else if (bytesUploaded == -2L) {
-                                    // Debug: show error status code
-                                    val debugText = "[DEBUG] Status check error: code=${totalBytes}"
-                                    val notification = createProgressNotification(debugText, 0, 100)
-                                    val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                    mgr.notify(1, notification)
-                                } else if (bytesUploaded >= 0 && totalBytes > 0) {
+                                if (bytesUploaded >= 0 && totalBytes > 0) {
                                     val percent = (bytesUploaded * 100 / totalBytes).toInt()
-                                    val progressText = "Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
+                                    val label = if (existingDriveFileId != null) "Updating" else "Uploading"
+                                    val progressText = "$label $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
                                     val notification = createProgressNotification(progressText, percent, 100)
                                     val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                     mgr.notify(1, notification)
@@ -329,9 +320,6 @@ class BackupWorker @AssistedInject constructor(
                                 
                                 if (existingSession != null && existingSession.createdAt > oneWeekAgo) {
                                     // ======== RESUME from saved session ========
-                                    android.util.Log.d("BackupWorker", "RESUME PATH: found session for $fileName")
-                                    val resumeNotif = createProgressNotification("[RESUME] Melanjutkan $fileName...", 0, 100)
-                                    (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, resumeNotif)
                                     val resumeResult = driveService.resumeUpload(
                                         existingSession.sessionUri, inputStream, fileSize, progressCallback
                                     )
@@ -342,9 +330,6 @@ class BackupWorker @AssistedInject constructor(
                                         resumeResult
                                     } else {
                                         // Session expired/invalid — delete and start fresh
-                                        android.util.Log.w("BackupWorker", "RESUME FAILED for $fileName")
-                                        val failNotif = createProgressNotification("[RESUME GAGAL] Mulai ulang $fileName", 0, 100)
-                                        (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, failNotif)
                                         resumeSessionDao.deleteByPath(filePath)
                                         // Re-open stream since the previous one was consumed
                                         val freshStream = applicationContext.contentResolver.openInputStream(item.uri)
@@ -368,30 +353,39 @@ class BackupWorker @AssistedInject constructor(
                                         } else null
                                     }
                                 } else {
-                                    // ======== FRESH upload — create new session ========
-                                    android.util.Log.d("BackupWorker", "FRESH PATH for $fileName")
-                                    val freshNotif = createProgressNotification("[BARU] Upload $fileName", 0, 100)
-                                    (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, freshNotif)
-                                    val sessionUri = driveService.initResumableSession(
-                                        fileName, mimeType, fileSize, remoteFolderId
-                                    )
-                                    if (sessionUri != null) {
-                                        // Save session BEFORE upload (so we can resume if interrupted)
-                                        resumeSessionDao.upsert(ResumeSession(
-                                            filePath = filePath, sessionUri = sessionUri,
-                                            fileName = fileName, mimeType = mimeType,
-                                            fileSize = fileSize, parentFolderId = remoteFolderId
-                                        ))
-                                        val result = driveService.resumeUpload(
-                                            sessionUri, inputStream, fileSize, progressCallback
-                                        )
-                                        if (result != null) {
-                                            // Success — clean up session
-                                            resumeSessionDao.deleteByPath(filePath)
+                                    // ======== FRESH upload or UPDATE ========
+                                    if (existingDriveFileId != null) {
+                                        // UPDATE existing file in Drive (resumable)
+                                        android.util.Log.d("BackupWorker", "UPDATE PATH (large) for $fileName, driveId=$existingDriveFileId")
+                                        try {
+                                            driveService.updateFileResumable(
+                                                existingDriveFileId, inputStream, mimeType, fileSize, progressCallback
+                                            )
+                                        } catch (e: java.io.IOException) {
+                                            throw e // Re-throw for outer catch
                                         }
-                                        result
-                                    } else null
-                                }
+                                    } else {
+                                        // CREATE new file
+                                        val sessionUri = driveService.initResumableSession(
+                                            fileName, mimeType, fileSize, remoteFolderId
+                                        )
+                                        if (sessionUri != null) {
+                                            // Save session BEFORE upload (so we can resume if interrupted)
+                                            resumeSessionDao.upsert(ResumeSession(
+                                                filePath = filePath, sessionUri = sessionUri,
+                                                fileName = fileName, mimeType = mimeType,
+                                                fileSize = fileSize, parentFolderId = remoteFolderId
+                                            ))
+                                            val result = driveService.resumeUpload(
+                                                sessionUri, inputStream, fileSize, progressCallback
+                                            )
+                                            if (result != null) {
+                                                // Success — clean up session
+                                                resumeSessionDao.deleteByPath(filePath)
+                                            }
+                                            result
+                                        } else null
+                                    }
                             } catch (e: java.io.IOException) {
                                 // ============ NETWORK ERROR → PAUSE ============
                                 android.util.Log.d("BackupWorker", "Upload interrupted: ${e.message}")
@@ -400,12 +394,19 @@ class BackupWorker @AssistedInject constructor(
                             }
                         } else null
                     } else {
-                        // ============ SMALL FILE: SIMPLE UPLOAD (UNCHANGED) ============
+                        // ============ SMALL FILE: SIMPLE UPLOAD / UPDATE ============
                         val tempFile = copyToTempFile(item.uri, fileName)
                         if (tempFile != null) {
                             try {
-                                setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
-                                driveService.uploadFile(tempFile, mimeType, remoteFolderId)
+                                if (existingDriveFileId != null) {
+                                    // UPDATE existing file
+                                    setForeground(createForegroundInfo("Updating $fileName", currentFileIndex, totalFilesToUpload))
+                                    driveService.updateFile(existingDriveFileId, tempFile, mimeType)
+                                } else {
+                                    // CREATE new file
+                                    setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
+                                    driveService.uploadFile(tempFile, mimeType, remoteFolderId)
+                                }
                             } finally {
                                 // ALWAYS delete temp file, even on exception
                                 tempFile.delete()

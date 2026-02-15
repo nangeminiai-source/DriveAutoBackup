@@ -247,6 +247,103 @@ class DriveService @Inject constructor(
     }
     
     /**
+     * Update an existing file in Drive with new content.
+     * Uses files().update() instead of create() — Google Drive keeps version history automatically.
+     * 
+     * @param existingFileId The Drive file ID to update
+     * @param localFile The new content
+     * @param mimeType MIME type of the file
+     * @return The file ID on success, null on failure
+     */
+    suspend fun updateFile(
+        existingFileId: String,
+        localFile: File,
+        mimeType: String
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+
+        val mediaContent = FileContent(mimeType, localFile)
+        
+        val maxRetries = 3
+        var lastException: Exception? = null
+        
+        for (attempt in 0 until maxRetries) {
+            try {
+                val file = service.files().update(existingFileId, null, mediaContent)
+                    .setFields("id, size, md5Checksum")
+                    .execute()
+                return@withContext file.id
+            } catch (e: Exception) {
+                lastException = e
+                e.printStackTrace()
+                if (attempt < maxRetries - 1) {
+                    val delayMs = 5000L * (attempt + 1)
+                    delay(delayMs)
+                }
+            }
+        }
+        return@withContext null
+    }
+    
+    /**
+     * Update an existing file in Drive using resumable upload (for large files).
+     * Creates a new session that targets the existing file via files().update().
+     * 
+     * @param existingFileId The Drive file ID to update
+     * @param inputStream The new content stream
+     * @param mimeType MIME type
+     * @param fileSize Total size of new content
+     * @param onProgress Progress callback
+     * @return The file ID on success, null on failure
+     * @throws java.io.IOException on network error
+     */
+    suspend fun updateFileResumable(
+        existingFileId: String,
+        inputStream: InputStream,
+        mimeType: String,
+        fileSize: Long,
+        onProgress: ((bytesUploaded: Long, totalBytes: Long) -> Unit)? = null
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+        
+        try {
+            // Build update URL for resumable upload
+            val updateUrl = com.google.api.client.http.GenericUrl(
+                "https://www.googleapis.com/upload/drive/v3/files/$existingFileId?uploadType=resumable&fields=id,size,md5Checksum"
+            )
+            
+            val httpRequestFactory = service.requestFactory
+            // Use PATCH for update (not POST which is for create)
+            val httpRequest = httpRequestFactory.buildPatchRequest(updateUrl, 
+                com.google.api.client.http.ByteArrayContent.fromString("application/json; charset=UTF-8", "{}")
+            )
+            httpRequest.headers.set("X-Upload-Content-Type", mimeType)
+            httpRequest.headers.set("X-Upload-Content-Length", fileSize)
+            httpRequest.throwExceptionOnExecuteError = false
+            
+            val response = httpRequest.execute()
+            
+            if (response.statusCode == 200) {
+                val sessionUri = response.headers.location
+                response.disconnect()
+                
+                if (sessionUri != null) {
+                    // Use resumeUpload to handle the actual chunked upload
+                    return@withContext resumeUpload(sessionUri, inputStream, fileSize, onProgress)
+                }
+            }
+            response.disconnect()
+            return@withContext null
+        } catch (e: java.io.IOException) {
+            e.printStackTrace()
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext null
+        }
+    }
+
+    /**
      * Resumable upload for large files.
      * Uses chunked upload (5MB per chunk) — if a chunk fails, only that chunk is retried.
      * Takes InputStream directly (no temp file copy needed = no 2x storage).
@@ -440,11 +537,6 @@ class DriveService @Inject constructor(
                     ?: statusResponse.headers["Range"] as? String
                     ?: statusResponse.headers["range"] as? String
                 
-                // Also log ALL headers for debugging
-                val allHeaders = statusResponse.headers.entries.joinToString(", ") { "${it.key}=${it.value}" }
-                android.util.Log.d("DriveService", "resumeUpload: ALL headers: $allHeaders")
-                android.util.Log.d("DriveService", "resumeUpload: Range header='$rangeHeader'")
-                
                 statusResponse.disconnect()
                 bytesAlreadyUploaded = if (rangeHeader != null) {
                     // Range header format: "bytes=0-12345" (inclusive)
@@ -453,16 +545,8 @@ class DriveService @Inject constructor(
                 } else {
                     0L // No bytes uploaded yet, start from beginning
                 }
-                android.util.Log.d("DriveService", "resumeUpload: bytesAlreadyUploaded=$bytesAlreadyUploaded")
-                
-                // Signal debug info through progress callback (-1 = debug, bytesAlreadyUploaded)
-                // BackupWorker will show this in notification
-                onProgress?.invoke(-1L, bytesAlreadyUploaded)
             } else {
                 // 404/410 = session expired, others = unexpected error
-                android.util.Log.e("DriveService", "resumeUpload: session invalid/expired, status=$statusCode")
-                // Signal error status through progress callback (-2 = error status, statusCode)
-                onProgress?.invoke(-2L, statusCode.toLong())
                 statusResponse.disconnect()
                 return@withContext null  // BackupWorker will create a fresh session
             }

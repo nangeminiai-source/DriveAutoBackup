@@ -6,6 +6,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.nan.driveautobackup.data.local.BackupFolderDao
 import com.nan.driveautobackup.data.local.FolderCacheDao
+import com.nan.driveautobackup.data.local.ResumeSessionDao
 import com.nan.driveautobackup.data.local.UploadLogDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
@@ -24,7 +25,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val folderDao: BackupFolderDao,
     private val logDao: UploadLogDao,
     private val folderCacheDao: FolderCacheDao,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val resumeSessionDao: ResumeSessionDao
 ) : AuthRepository {
 
     override fun getSignedInAccount(): GoogleSignInAccount? {
@@ -37,6 +39,7 @@ class AuthRepositoryImpl @Inject constructor(
             folderDao.deleteAllFolders()
             logDao.deleteAllLogs()
             folderCacheDao.deleteAll()
+            resumeSessionDao.deleteAll()
             settingsRepository.clearAllSettings()
             
             // 2. Google Sign Out (SLOW - Network)
