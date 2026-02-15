@@ -275,65 +275,90 @@ class BackupWorker @AssistedInject constructor(
                         return Pair(-1, -1) // Signal to retry later
                     }
                     
-                    val tempFile = copyToTempFile(item.uri, fileName)
-                    if (tempFile != null) {
-                        try {
-                            currentFileIndex++
-                            setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
-                            val fileId = driveService.uploadFile(tempFile, item.type ?: "application/octet-stream", remoteFolderId)
-                            
-                            if (fileId != null) {
-                                // Delete any old log entry for this file (prevent duplicates)
-                                logDao.deleteLogByPath(filePath)
-                                
-                                logDao.insertLog(UploadLog(
-                                    fileName = fileName,
-                                    filePath = filePath,
-                                    folderName = baseFolderName,
-                                    fileSize = fileSize,
-                                    lastModified = lastModified,
-                                    status = UploadStatus.SUCCESS,
-                                    driveFileId = fileId
-                                ))
-                                success++
-                                
-                                // Check Auto Delete (Newly Uploaded)
-                                // For newly uploaded files, we trust the upload was successful
-                                // Create a DriveFileInfo with the known size for safety check
-                                val newDriveFileInfo = DriveService.DriveFileInfo(
-                                    id = fileId,
-                                    name = fileName,
-                                    size = fileSize,
-                                    md5Checksum = null // Will be verified on next backup cycle if needed
-                                )
-                                checkAndAutoDelete(item, autoDeleteAge, newDriveFileInfo, fileSize, safetyCheckEnabled)
-                                
-                            } else {
-                                // Upload failed - check network immediately
-                                // Don't waste time on multiple retries if network is down
-                                if (!isNetworkAvailable()) {
-                                    // Network is down - pause IMMEDIATELY
-                                    setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
-                                    return Pair(-1, -1) // Signal to retry later
-                                }
-                                
-                                // Network is up but upload still failed - log and continue
-                                // (might be Drive issue, file issue, etc.)
-                                logDao.insertLog(UploadLog(
-                                    fileName = fileName,
-                                    filePath = filePath,
-                                    folderName = baseFolderName,
-                                    fileSize = fileSize,
-                                    lastModified = lastModified,
-                                    status = UploadStatus.FAILED,
-                                    errorMessage = "Gagal menyimpan ke Drive. Coba lagi."
-                                ))
-                                failed++
+                    currentFileIndex++
+                    val mimeType = item.type ?: "application/octet-stream"
+                    
+                    // ============ THRESHOLD-BASED UPLOAD ============
+                    // Large files (>50MB): Resumable chunked upload with streaming (no temp file)
+                    // Small files (≤50MB): Existing simple upload (unchanged, battle-tested)
+                    val LARGE_FILE_THRESHOLD = 50L * 1024 * 1024  // 50MB
+                    
+                    val fileId: String? = if (fileSize > LARGE_FILE_THRESHOLD) {
+                        // ============ LARGE FILE: RESUMABLE UPLOAD ============
+                        // Stream directly from SAF URI — no temp file copy, no 2x storage
+                        val inputStream = applicationContext.contentResolver.openInputStream(item.uri)
+                        if (inputStream != null) {
+                            setForeground(createForegroundInfo("Uploading $fileName", 0, 100))
+                            driveService.uploadFileResumable(
+                                inputStream, fileName, mimeType, fileSize, remoteFolderId
+                            ) { bytesUploaded, totalBytes ->
+                                // Update notification with byte-level progress
+                                val percent = if (totalBytes > 0) (bytesUploaded * 100 / totalBytes).toInt() else 0
+                                setForeground(createForegroundInfo("Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})", percent, 100))
                             }
-                        } finally {
-                            // ALWAYS delete temp file, even on exception
-                            tempFile.delete()
+                        } else null
+                    } else {
+                        // ============ SMALL FILE: SIMPLE UPLOAD (UNCHANGED) ============
+                        val tempFile = copyToTempFile(item.uri, fileName)
+                        if (tempFile != null) {
+                            try {
+                                setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
+                                driveService.uploadFile(tempFile, mimeType, remoteFolderId)
+                            } finally {
+                                // ALWAYS delete temp file, even on exception
+                                tempFile.delete()
+                            }
+                        } else null
+                    }
+                    
+                    // ============ POST-UPLOAD LOGIC (same for both paths) ============
+                    if (fileId != null) {
+                        // Delete any old log entry for this file (prevent duplicates)
+                        logDao.deleteLogByPath(filePath)
+                        
+                        logDao.insertLog(UploadLog(
+                            fileName = fileName,
+                            filePath = filePath,
+                            folderName = baseFolderName,
+                            fileSize = fileSize,
+                            lastModified = lastModified,
+                            status = UploadStatus.SUCCESS,
+                            driveFileId = fileId
+                        ))
+                        success++
+                        
+                        // Check Auto Delete (Newly Uploaded)
+                        // For newly uploaded files, we trust the upload was successful
+                        // Create a DriveFileInfo with the known size for safety check
+                        val newDriveFileInfo = DriveService.DriveFileInfo(
+                            id = fileId,
+                            name = fileName,
+                            size = fileSize,
+                            md5Checksum = null // Will be verified on next backup cycle if needed
+                        )
+                        checkAndAutoDelete(item, autoDeleteAge, newDriveFileInfo, fileSize, safetyCheckEnabled)
+                        
+                    } else {
+                        // Upload failed - check network immediately
+                        // Don't waste time on multiple retries if network is down
+                        if (!isNetworkAvailable()) {
+                            // Network is down - pause IMMEDIATELY
+                            setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                            return Pair(-1, -1) // Signal to retry later
                         }
+                        
+                        // Network is up but upload still failed - log and continue
+                        // (might be Drive issue, file issue, etc.)
+                        logDao.insertLog(UploadLog(
+                            fileName = fileName,
+                            filePath = filePath,
+                            folderName = baseFolderName,
+                            fileSize = fileSize,
+                            lastModified = lastModified,
+                            status = UploadStatus.FAILED,
+                            errorMessage = "Gagal menyimpan ke Drive. Coba lagi."
+                        ))
+                        failed++
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
@@ -848,6 +873,16 @@ class BackupWorker @AssistedInject constructor(
             ext in documentExtensions -> filterDocuments
             ext in audioExtensions -> filterAudio
             else -> filterOthers // All other file types
+        }
+    }
+    
+    // Format bytes to human-readable size (for upload progress notification)
+    private fun formatFileSize(bytes: Long): String {
+        return when {
+            bytes >= 1024L * 1024 * 1024 -> String.format("%.1f GB", bytes / (1024.0 * 1024 * 1024))
+            bytes >= 1024L * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024))
+            bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
+            else -> "$bytes B"
         }
     }
 }

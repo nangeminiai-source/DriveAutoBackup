@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.client.http.FileContent
+import com.google.api.client.http.InputStreamContent
 import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.drive.Drive
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.util.Collections
 import javax.inject.Inject
 
@@ -242,6 +244,73 @@ class DriveService @Inject constructor(
         
         // All retries failed
         return@withContext null
+    }
+    
+    /**
+     * Resumable upload for large files.
+     * Uses chunked upload (5MB per chunk) — if a chunk fails, only that chunk is retried.
+     * Takes InputStream directly (no temp file copy needed = no 2x storage).
+     * 
+     * @param inputStream InputStream from ContentResolver (SAF URI)
+     * @param fileName File name for Drive
+     * @param mimeType MIME type of the file
+     * @param fileSize Total file size in bytes (required for resumable upload)
+     * @param parentId Drive folder ID to upload into
+     * @param onProgress Optional callback: (bytesUploaded, totalBytes)
+     * @return Drive file ID on success, null on failure
+     */
+    suspend fun uploadFileResumable(
+        inputStream: InputStream,
+        fileName: String,
+        mimeType: String,
+        fileSize: Long,
+        parentId: String?,
+        onProgress: ((bytesUploaded: Long, totalBytes: Long) -> Unit)? = null
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+
+        val fileMetadata = com.google.api.services.drive.model.File()
+        fileMetadata.name = fileName
+        if (parentId != null) {
+            fileMetadata.parents = listOf(parentId)
+        }
+
+        // Use InputStreamContent instead of FileContent (no temp file!)
+        val mediaContent = InputStreamContent(mimeType, inputStream)
+        mediaContent.length = fileSize  // Required for resumable upload progress tracking
+
+        try {
+            val request = service.files().create(fileMetadata, mediaContent)
+                .setFields("id, size, md5Checksum")
+
+            // Configure the MediaHttpUploader for resumable chunked upload
+            request.mediaHttpUploader.apply {
+                isDirectUploadEnabled = false  // Force resumable upload (not simple)
+                chunkSize = 5 * 1024 * 1024    // 5MB per chunk — safe for low-RAM devices
+                
+                // Progress listener — called after each chunk completes
+                setProgressListener { uploader ->
+                    when (uploader.uploadState) {
+                        com.google.api.client.googleapis.media.MediaHttpUploader.UploadState.MEDIA_IN_PROGRESS -> {
+                            onProgress?.invoke(uploader.numBytesUploaded, fileSize)
+                        }
+                        com.google.api.client.googleapis.media.MediaHttpUploader.UploadState.MEDIA_COMPLETE -> {
+                            onProgress?.invoke(fileSize, fileSize)
+                        }
+                        else -> { /* INITIATION_STARTED, INITIATION_COMPLETE — ignore */ }
+                    }
+                }
+            }
+
+            val file = request.execute()
+            return@withContext file.id
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext null
+        } finally {
+            // Always close the input stream
+            try { inputStream.close() } catch (ignored: Exception) { }
+        }
     }
     
     // Data class for Drive file info (for duplicate detection + safety check)
