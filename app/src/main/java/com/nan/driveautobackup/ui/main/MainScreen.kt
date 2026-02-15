@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.Color
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
@@ -152,10 +152,9 @@ fun MainScreen(
         selectedTab = 0
     }
 
-    // WhatsApp-style: shift main content left when legal overlay opens
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val scaffoldOffsetX by animateDpAsState(
-        targetValue = if (legalScreenStack.isNotEmpty()) -(screenWidthDp / 3).dp else 0.dp,
+    // WhatsApp-style: shift main content left when legal overlay opens (draw-phase only = smooth)
+    val scaffoldOffsetPx by animateFloatAsState(
+        targetValue = if (legalScreenStack.isNotEmpty()) -1f / 3f else 0f,
         animationSpec = tween(300),
         label = "scaffoldOffset"
     )
@@ -164,7 +163,9 @@ fun MainScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // Layer 1: Main Scaffold with navbar
         Scaffold(
-        modifier = Modifier.offset(x = scaffoldOffsetX),
+        modifier = Modifier.graphicsLayer {
+            translationX = size.width * scaffoldOffsetPx
+        },
         bottomBar = {
             Box(
                 modifier = Modifier
