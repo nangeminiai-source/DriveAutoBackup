@@ -91,7 +91,7 @@ fun PrivacyPolicyScreen(
                             Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
                             Text(
                                 text = AppStrings.ppDataSafeDesc,
-                                fontSize = dimens.bodySize,
+                                fontSize = dimens.subtitleSize,
                                 color = Foreground,
                                 lineHeight = dimens.lineHeightBody
                             )

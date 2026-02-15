@@ -74,14 +74,14 @@ fun SecurityPrivacyScreen(
                         Column {
                             Text(
                                 text = AppStrings.dataYoursTitle,
-                                fontSize = dimens.sectionHeaderSize,
+                                fontSize = dimens.bodySize,
                                 fontWeight = FontWeight.Bold,
                                 color = Success
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = AppStrings.dataYoursDesc,
-                                fontSize = dimens.bodySize,
+                                fontSize = dimens.subtitleSize,
                                 color = Foreground,
                                 lineHeight = dimens.lineHeightBody
                             )

@@ -102,7 +102,7 @@ fun TermsOfServiceScreen(
                             Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
                             Text(
                                 text = AppStrings.tosImportantDesc,
-                                fontSize = dimens.bodySize,
+                                fontSize = dimens.subtitleSize,
                                 color = Foreground,
                                 lineHeight = dimens.lineHeightBody
                             )

@@ -177,7 +177,7 @@ fun NotificationSettingsScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryLight),
+                    colors = CardDefaults.cardColors(containerColor = SuccessLight),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Row(
@@ -187,7 +187,7 @@ fun NotificationSettingsScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_info),
                             contentDescription = null,
-                            tint = Primary,
+                            tint = Success,
                             modifier = Modifier.size(dimens.iconSize)
                         )
                         Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
