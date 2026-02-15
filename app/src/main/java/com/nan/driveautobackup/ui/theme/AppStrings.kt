@@ -1220,36 +1220,45 @@ object AppStrings {
             "Semua file backup disimpan di folder 'DriveAutoBackup' di Google Drive Anda. Setiap folder yang Anda pilih akan memiliki subfolder dengan nama yang sama."
     
     val faqHelpQ8: String
-        get() = if (language == "en") "How much Google Drive quota is used?" else "Berapa kuota Google Drive yang digunakan?"
-    
+        get() = if (language == "en") "Can I rename the backup folder in Google Drive?" else "Bolehkah saya mengubah nama folder backup di Google Drive?"
+
     val faqHelpA8: String
+        get() = if (language == "en")
+            "Yes, you can. You are free to rename or move the main backup folder in Google Drive. The app can still find it, even after you reinstall the app."
+        else
+            "Ya, boleh. Anda bebas mengubah nama atau memindahkan folder utama backup di Google Drive. Aplikasi tetap dapat menemukannya kembali, bahkan setelah aplikasi diinstal ulang."
+
+    val faqHelpQ9: String
+        get() = if (language == "en") "How much Google Drive quota is used?" else "Berapa kuota Google Drive yang digunakan?"
+
+    val faqHelpA9: String
         get() = if (language == "en")
             "You can see quota usage in the 'Account' tab. Free Google Drive provides 15 GB which is shared with Gmail and Google Photos."
         else
             "Anda bisa melihat penggunaan kuota di tab 'Account'. Google Drive gratis menyediakan 15 GB yang dibagi dengan Gmail dan Google Photos."
-    
-    val faqHelpQ9: String
+
+    val faqHelpQ10: String
         get() = if (language == "en") "Is my data sent to other servers?" else "Apakah data saya dikirim ke server lain?"
-    
-    val faqHelpA9: String
+
+    val faqHelpA10: String
         get() = if (language == "en")
             "No! Your data is only stored on your local device and your personal Google Drive. We do not collect or store your data on any servers."
         else
             "Tidak! Data Anda hanya tersimpan di perangkat lokal dan Google Drive pribadi Anda. Kami tidak mengumpulkan atau menyimpan data Anda di server manapun."
-    
-    val faqHelpQ10: String
+
+    val faqHelpQ11: String
         get() = if (language == "en") "How do I stop backup?" else "Bagaimana cara menghentikan backup?"
-    
-    val faqHelpA10: String
+
+    val faqHelpA11: String
         get() = if (language == "en")
             "There are several ways:\n• Turn off folder toggle in 'Folders' tab\n• Logout from Google account in 'Account' tab\n• Uninstall the app"
         else
             "Ada beberapa cara:\n• Matikan toggle folder di tab 'Folders'\n• Logout dari akun Google di tab 'Account'\n• Uninstall aplikasi"
-    
-    val faqHelpQ11: String
+
+    val faqHelpQ12: String
         get() = if (language == "en") "Does backup drain battery?" else "Apakah backup menguras baterai?"
-    
-    val faqHelpA11: String
+
+    val faqHelpA12: String
         get() = if (language == "en")
             "The app is optimized for battery saving. Use the 'Only while charging' option if concerned about battery."
         else

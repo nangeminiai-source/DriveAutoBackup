@@ -87,6 +87,10 @@ fun HelpSupportScreen(
         FaqItem(
             question = AppStrings.faqHelpQ11,
             answer = AppStrings.faqHelpA11
+        ),
+        FaqItem(
+            question = AppStrings.faqHelpQ12,
+            answer = AppStrings.faqHelpA12
         )
     )
 
