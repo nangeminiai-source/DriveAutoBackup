@@ -123,6 +123,14 @@ fun MainScreen(
     val securityPrivacyScrollState = remember { LazyListState() }
     val aboutAppScrollState = remember { LazyListState() }
     
+    // Reset scroll to top when legal overlay fully closes (back to Account)
+    LaunchedEffect(legalScreenStack.isEmpty()) {
+        if (legalScreenStack.isEmpty()) {
+            securityPrivacyScrollState.scrollToItem(0)
+            aboutAppScrollState.scrollToItem(0)
+        }
+    }
+    
     // Collect notification state for NotificationSettingsScreen
     val notifications by settingsViewModel.notifications.collectAsState()
     

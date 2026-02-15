@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,46 +55,60 @@ fun AccountScreen(
         RateAppDialog(onDismiss = { showRateDialog = false })
     }
     if (showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            containerColor = Card,
-            shape = RoundedCornerShape(8.dp),
-            title = {
-                Text(
-                    text = AppStrings.logoutDialogTitle,
-                    fontWeight = FontWeight.Bold,
-                    color = Foreground
-                )
-            },
-            text = {
-                Text(
-                    text = AppStrings.logoutDialogMessage,
-                    color = MutedForeground,
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutDialog = false
-                        authViewModel.signOut()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Destructive),
-                    shape = RoundedCornerShape(8.dp)
+        val dimens = AppDimens.get()
+        Dialog(onDismissRequest = { showLogoutDialog = false }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(dimens.dialogPadding),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = Card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(dimens.dialogPaddingInner)
                 ) {
-                    Text(AppStrings.logout, color = Color.White)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showLogoutDialog = false },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
-                ) {
-                    Text(AppStrings.cancel)
+                    Text(
+                        text = AppStrings.logoutDialogTitle,
+                        fontSize = dimens.dialogTitleSize,
+                        fontWeight = FontWeight.Bold,
+                        color = Foreground
+                    )
+                    Text(
+                        text = AppStrings.logoutDialogMessage,
+                        fontSize = dimens.subtitleSize,
+                        lineHeight = dimens.subtitleLineHeight,
+                        color = MutedForeground,
+                        modifier = Modifier.padding(top = 4.dp, bottom = dimens.sectionSpacing)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showLogoutDialog = false },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                        ) {
+                            Text(AppStrings.cancel, fontSize = dimens.buttonTextSize)
+                        }
+                        Button(
+                            onClick = {
+                                showLogoutDialog = false
+                                authViewModel.signOut()
+                            },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(AppStrings.logout, color = Color.White, fontSize = dimens.buttonTextSize)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
     
     // Calculate days active (simplified: just count unique days from logs)
@@ -340,6 +355,10 @@ private fun AccountMainContent(
                     // Progress bar - segmented: Backup (green) + Lainnya (dark gray)
                     val backupProgress = if (driveUsage > 0 && usageProgress > 0f)
                         (totalSize.toFloat() / driveUsage.toFloat()) * usageProgress else 0f
+                    // Minimum 3% width so segments stay visible on large storage accounts
+                    val minBarFraction = 0.03f
+                    val displayUsageProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                    val displayBackupProgress = if (backupProgress > 0f) backupProgress.coerceAtLeast(minBarFraction) else 0f
 
                     Box(
                         modifier = Modifier
@@ -352,7 +371,7 @@ private fun AccountMainContent(
                         if (usageProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(usageProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayUsageProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(MutedForeground)
                             )
@@ -361,7 +380,7 @@ private fun AccountMainContent(
                         if (backupProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(Primary)
                             )

@@ -179,11 +179,6 @@ fun DashboardContent(
                                 color = MutedForeground
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MutedForeground
-                        )
                     }
 
                     Spacer(modifier = Modifier.height(dimens.sectionSpacing))
@@ -212,6 +207,10 @@ fun DashboardContent(
                     val driveUsage = storageQuota?.usage ?: 0L
                     val backupProgress = if (driveUsage > 0 && usageProgress > 0f)
                         (totalSize.toFloat() / driveUsage.toFloat()) * usageProgress else 0f
+                    // Minimum 3% width so segments stay visible on large storage accounts
+                    val minBarFraction = 0.03f
+                    val displayUsageProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                    val displayBackupProgress = if (backupProgress > 0f) backupProgress.coerceAtLeast(minBarFraction) else 0f
 
                     Box(
                         modifier = Modifier
@@ -224,7 +223,7 @@ fun DashboardContent(
                         if (usageProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(usageProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayUsageProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(MutedForeground)
                             )
@@ -233,7 +232,7 @@ fun DashboardContent(
                         if (backupProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(Primary)
                             )
