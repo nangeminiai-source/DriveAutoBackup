@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.nan.driveautobackup.data.local.AppDatabase
 import com.nan.driveautobackup.data.local.BackupFolderDao
 import com.nan.driveautobackup.data.local.FolderCacheDao
+import com.nan.driveautobackup.data.local.ResumeSessionDao
 import com.nan.driveautobackup.data.local.UploadLogDao
 import com.nan.driveautobackup.util.Constants
 import dagger.Module
@@ -26,7 +27,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             Constants.DATABASE_NAME
         )
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .fallbackToDestructiveMigration() // Clear DB on schema change (fallback if migration fails)
             .build()
     }
@@ -52,6 +53,24 @@ object DatabaseModule {
             """.trimIndent())
         }
     }
+    
+    // Migration: Add resume_sessions table for upload resume support
+    private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE IF NOT EXISTS resume_sessions (
+                    filePath TEXT NOT NULL PRIMARY KEY,
+                    sessionUri TEXT NOT NULL,
+                    fileName TEXT NOT NULL,
+                    mimeType TEXT NOT NULL,
+                    fileSize INTEGER NOT NULL,
+                    parentFolderId TEXT,
+                    bytesUploaded INTEGER NOT NULL DEFAULT 0,
+                    createdAt INTEGER NOT NULL DEFAULT ${System.currentTimeMillis()}
+                )
+            """.trimIndent())
+        }
+    }
 
     @Provides
     fun provideFolderDao(database: AppDatabase): BackupFolderDao {
@@ -66,5 +85,10 @@ object DatabaseModule {
     @Provides
     fun provideFolderCacheDao(database: AppDatabase): FolderCacheDao {
         return database.folderCacheDao()
+    }
+    
+    @Provides
+    fun provideResumeSessionDao(database: AppDatabase): ResumeSessionDao {
+        return database.resumeSessionDao()
     }
 }

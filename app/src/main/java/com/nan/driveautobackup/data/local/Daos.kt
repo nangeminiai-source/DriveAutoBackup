@@ -75,3 +75,30 @@ interface FolderCacheDao {
     @Query("DELETE FROM folder_cache")
     suspend fun deleteAll()
 }
+
+/**
+ * DAO for resumable upload sessions.
+ * Manages session URIs for interrupted large file uploads.
+ */
+@Dao
+interface ResumeSessionDao {
+    // Find existing session for a file (to resume interrupted upload)
+    @Query("SELECT * FROM resume_sessions WHERE filePath = :path LIMIT 1")
+    suspend fun getByPath(path: String): ResumeSession?
+
+    // Save or update session
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(session: ResumeSession)
+
+    // Remove session (after successful upload or expired)
+    @Query("DELETE FROM resume_sessions WHERE filePath = :path")
+    suspend fun deleteByPath(path: String)
+
+    // Clean up expired sessions (older than 7 days — Google's limit)
+    @Query("DELETE FROM resume_sessions WHERE createdAt < :expiryTime")
+    suspend fun deleteExpired(expiryTime: Long)
+
+    // Clear all sessions (for logout cleanup)
+    @Query("DELETE FROM resume_sessions")
+    suspend fun deleteAll()
+}

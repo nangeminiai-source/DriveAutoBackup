@@ -49,3 +49,23 @@ data class FolderCache(
     val driveId: String,                  // Drive folder ID
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/**
+ * Stores resumable upload session URI for interrupted uploads.
+ * When an upload is interrupted (network error), the session URI is saved here.
+ * On next backup run, BackupWorker checks this table first to resume from progress.
+ * 
+ * Session URIs expire after 1 week (Google's limit).
+ * Each entry is ~200 bytes — negligible storage impact.
+ */
+@Entity(tableName = "resume_sessions")
+data class ResumeSession(
+    @PrimaryKey val filePath: String,      // Unique key = full file path
+    val sessionUri: String,                // Google's resumable session URL
+    val fileName: String,
+    val mimeType: String,
+    val fileSize: Long,
+    val parentFolderId: String?,
+    val bytesUploaded: Long = 0,           // Last known uploaded bytes
+    val createdAt: Long = System.currentTimeMillis()
+)

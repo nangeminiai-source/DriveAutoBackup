@@ -304,11 +304,217 @@ class DriveService @Inject constructor(
 
             val file = request.execute()
             return@withContext file.id
+        } catch (e: java.io.IOException) {
+            // Network error — re-throw so BackupWorker can detect and PAUSE
+            // (SocketException, UnknownHostException, etc. are all IOException subclasses)
+            e.printStackTrace()
+            throw e
         } catch (e: Exception) {
+            // Non-network error (auth, invalid file, etc.) — return null
             e.printStackTrace()
             return@withContext null
         } finally {
             // Always close the input stream
+            try { inputStream.close() } catch (ignored: Exception) { }
+        }
+    }
+    
+    /**
+     * Step 1: Initialize a resumable upload session.
+     * Makes a POST to Google to get a session URI (ticket) that can be used to upload chunks.
+     * The session URI is valid for 1 week.
+     * 
+     * @return Session URI string, or null on non-network failure
+     * @throws java.io.IOException on network error (BackupWorker should pause)
+     */
+    suspend fun initResumableSession(
+        fileName: String,
+        mimeType: String,
+        fileSize: Long,
+        parentId: String?
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+        
+        val fileMetadata = com.google.api.services.drive.model.File()
+        fileMetadata.name = fileName
+        if (parentId != null) {
+            fileMetadata.parents = listOf(parentId)
+        }
+        
+        try {
+            // Build the initiation URL for resumable upload
+            val initiationUrl = com.google.api.client.http.GenericUrl(
+                "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum"
+            )
+            
+            // Create JSON body with file metadata
+            val jsonFactory = com.google.api.client.json.gson.GsonFactory.getDefaultInstance()
+            val metadataJson = jsonFactory.toString(fileMetadata)
+            val metadataContent = com.google.api.client.http.ByteArrayContent.fromString(
+                "application/json; charset=UTF-8", metadataJson
+            )
+            
+            // Build HTTP request manually to capture the session URI from response
+            val httpRequestFactory = service.requestFactory
+            val httpRequest = httpRequestFactory.buildPostRequest(initiationUrl, metadataContent)
+            httpRequest.headers.set("X-Upload-Content-Type", mimeType)
+            httpRequest.headers.set("X-Upload-Content-Length", fileSize)
+            httpRequest.throwExceptionOnExecuteError = false
+            
+            val response = httpRequest.execute()
+            
+            if (response.statusCode == 200) {
+                // Session URI is in the Location header
+                val sessionUri = response.headers.location
+                response.disconnect()
+                return@withContext sessionUri
+            } else {
+                response.disconnect()
+                return@withContext null
+            }
+        } catch (e: java.io.IOException) {
+            e.printStackTrace()
+            throw e  // Let BackupWorker pause
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext null
+        }
+    }
+    
+    /**
+     * Step 2: Resume an upload using a previously saved session URI.
+     * Queries Google for how many bytes are already uploaded, then streams
+     * the remaining bytes from the file.
+     * 
+     * @param sessionUri The saved session URI from initResumableSession()
+     * @param inputStream InputStream positioned at byte 0 (will be skipped to correct offset)
+     * @param fileSize Total file size
+     * @param onProgress Progress callback
+     * @return Drive file ID on success, null if session expired/invalid
+     * @throws java.io.IOException on network error (BackupWorker should pause)
+     */
+    suspend fun resumeUpload(
+        sessionUri: String,
+        inputStream: InputStream,
+        fileSize: Long,
+        onProgress: ((bytesUploaded: Long, totalBytes: Long) -> Unit)? = null
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+        
+        try {
+            val sessionUrl = com.google.api.client.http.GenericUrl(sessionUri)
+            val httpRequestFactory = service.requestFactory
+            
+            // Step 1: Query Google — "how far did we get?"
+            val emptyContent = com.google.api.client.http.ByteArrayContent(
+                "application/octet-stream", ByteArray(0)
+            )
+            val statusRequest = httpRequestFactory.buildPutRequest(sessionUrl, emptyContent)
+            statusRequest.headers.set("Content-Range", "bytes */$fileSize")
+            statusRequest.throwExceptionOnExecuteError = false
+            
+            val statusResponse = statusRequest.execute()
+            val statusCode = statusResponse.statusCode
+            
+            val bytesAlreadyUploaded: Long
+            
+            if (statusCode == 200 || statusCode == 201) {
+                // Upload was already completed in a previous attempt!
+                val responseBody = statusResponse.parseAsString()
+                statusResponse.disconnect()
+                onProgress?.invoke(fileSize, fileSize)
+                val jsonFactory = com.google.api.client.json.gson.GsonFactory.getDefaultInstance()
+                val driveFile = jsonFactory.createJsonParser(responseBody)
+                    .parseAndClose(com.google.api.services.drive.model.File::class.java)
+                return@withContext driveFile.id
+            } else if (statusCode == 308) {
+                // Resume Incomplete — parse Range header to know bytes uploaded
+                val rangeHeader = statusResponse.headers["Range"] as? String
+                statusResponse.disconnect()
+                bytesAlreadyUploaded = if (rangeHeader != null) {
+                    // Range header format: "bytes=0-12345" (inclusive)
+                    val lastByte = rangeHeader.substringAfter("-").toLongOrNull() ?: 0L
+                    lastByte + 1
+                } else {
+                    0L // No bytes uploaded yet, start from beginning
+                }
+            } else {
+                // 404/410 = session expired, others = unexpected error
+                statusResponse.disconnect()
+                return@withContext null  // BackupWorker will create a fresh session
+            }
+            
+            // Step 2: Skip input stream to the correct offset
+            onProgress?.invoke(bytesAlreadyUploaded, fileSize)
+            var skipped = 0L
+            while (skipped < bytesAlreadyUploaded) {
+                val n = inputStream.skip(bytesAlreadyUploaded - skipped)
+                if (n <= 0) break
+                skipped += n
+            }
+            
+            // Step 3: Upload remaining bytes in 5MB chunks
+            val chunkSize = 5 * 1024 * 1024  // 5MB
+            var totalUploaded = bytesAlreadyUploaded
+            val buffer = ByteArray(chunkSize)
+            
+            while (totalUploaded < fileSize) {
+                // Read a chunk
+                var bytesRead = 0
+                val maxToRead = minOf(chunkSize.toLong(), fileSize - totalUploaded).toInt()
+                while (bytesRead < maxToRead) {
+                    val n = inputStream.read(buffer, bytesRead, maxToRead - bytesRead)
+                    if (n == -1) break
+                    bytesRead += n
+                }
+                
+                if (bytesRead == 0) break
+                
+                // Build Content-Range header: "bytes start-end/total"
+                val chunkEnd = totalUploaded + bytesRead - 1
+                val contentRange = "bytes $totalUploaded-$chunkEnd/$fileSize"
+                
+                val chunkContent = com.google.api.client.http.ByteArrayContent(
+                    "application/octet-stream", buffer, 0, bytesRead
+                )
+                
+                val uploadRequest = httpRequestFactory.buildPutRequest(sessionUrl, chunkContent)
+                uploadRequest.headers.set("Content-Range", contentRange)
+                uploadRequest.throwExceptionOnExecuteError = false
+                
+                val uploadResponse = uploadRequest.execute()
+                val uploadStatusCode = uploadResponse.statusCode
+                
+                if (uploadStatusCode == 308) {
+                    // Chunk accepted, not yet complete
+                    totalUploaded += bytesRead
+                    onProgress?.invoke(totalUploaded, fileSize)
+                    uploadResponse.disconnect()
+                } else if (uploadStatusCode == 200 || uploadStatusCode == 201) {
+                    // Upload complete! Parse file ID from response
+                    val responseBody = uploadResponse.parseAsString()
+                    uploadResponse.disconnect()
+                    onProgress?.invoke(fileSize, fileSize)
+                    
+                    val jsonFactory = com.google.api.client.json.gson.GsonFactory.getDefaultInstance()
+                    val driveFile = jsonFactory.createJsonParser(responseBody)
+                        .parseAndClose(com.google.api.services.drive.model.File::class.java)
+                    return@withContext driveFile.id
+                } else {
+                    // Unexpected error
+                    uploadResponse.disconnect()
+                    return@withContext null
+                }
+            }
+            
+            return@withContext null
+        } catch (e: java.io.IOException) {
+            e.printStackTrace()
+            throw e  // Network error — BackupWorker should pause
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext null
+        } finally {
             try { inputStream.close() } catch (ignored: Exception) { }
         }
     }
