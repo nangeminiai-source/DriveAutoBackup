@@ -363,12 +363,16 @@ class DriveService @Inject constructor(
             
             val response = httpRequest.execute()
             
+            android.util.Log.d("DriveService", "initResumableSession: status=${response.statusCode}")
+            
             if (response.statusCode == 200) {
                 // Session URI is in the Location header
                 val sessionUri = response.headers.location
                 response.disconnect()
+                android.util.Log.d("DriveService", "initResumableSession: got sessionUri=$sessionUri")
                 return@withContext sessionUri
             } else {
+                android.util.Log.e("DriveService", "initResumableSession: unexpected status=${response.statusCode}")
                 response.disconnect()
                 return@withContext null
             }
@@ -416,6 +420,8 @@ class DriveService @Inject constructor(
             val statusResponse = statusRequest.execute()
             val statusCode = statusResponse.statusCode
             
+            android.util.Log.d("DriveService", "resumeUpload: status check returned code=$statusCode")
+            
             val bytesAlreadyUploaded: Long
             
             if (statusCode == 200 || statusCode == 201) {
@@ -431,6 +437,7 @@ class DriveService @Inject constructor(
                 // Resume Incomplete — parse Range header to know bytes uploaded
                 val rangeHeader = statusResponse.headers["Range"] as? String
                 statusResponse.disconnect()
+                android.util.Log.d("DriveService", "resumeUpload: Range header='$rangeHeader'")
                 bytesAlreadyUploaded = if (rangeHeader != null) {
                     // Range header format: "bytes=0-12345" (inclusive)
                     val lastByte = rangeHeader.substringAfter("-").toLongOrNull() ?: 0L
@@ -438,8 +445,10 @@ class DriveService @Inject constructor(
                 } else {
                     0L // No bytes uploaded yet, start from beginning
                 }
+                android.util.Log.d("DriveService", "resumeUpload: bytesAlreadyUploaded=$bytesAlreadyUploaded")
             } else {
                 // 404/410 = session expired, others = unexpected error
+                android.util.Log.e("DriveService", "resumeUpload: session invalid/expired, status=$statusCode")
                 statusResponse.disconnect()
                 return@withContext null  // BackupWorker will create a fresh session
             }

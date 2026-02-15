@@ -314,7 +314,9 @@ class BackupWorker @AssistedInject constructor(
                                 
                                 if (existingSession != null && existingSession.createdAt > oneWeekAgo) {
                                     // ======== RESUME from saved session ========
-                                    android.util.Log.d("BackupWorker", "Resuming upload for $fileName from session")
+                                    android.util.Log.d("BackupWorker", "RESUME PATH: found session for $fileName")
+                                    val resumeNotif = createProgressNotification("[RESUME] Melanjutkan $fileName...", 0, 100)
+                                    (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, resumeNotif)
                                     val resumeResult = driveService.resumeUpload(
                                         existingSession.sessionUri, inputStream, fileSize, progressCallback
                                     )
@@ -325,6 +327,9 @@ class BackupWorker @AssistedInject constructor(
                                         resumeResult
                                     } else {
                                         // Session expired/invalid — delete and start fresh
+                                        android.util.Log.w("BackupWorker", "RESUME FAILED for $fileName")
+                                        val failNotif = createProgressNotification("[RESUME GAGAL] Mulai ulang $fileName", 0, 100)
+                                        (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, failNotif)
                                         resumeSessionDao.deleteByPath(filePath)
                                         // Re-open stream since the previous one was consumed
                                         val freshStream = applicationContext.contentResolver.openInputStream(item.uri)
@@ -349,6 +354,9 @@ class BackupWorker @AssistedInject constructor(
                                     }
                                 } else {
                                     // ======== FRESH upload — create new session ========
+                                    android.util.Log.d("BackupWorker", "FRESH PATH for $fileName")
+                                    val freshNotif = createProgressNotification("[BARU] Upload $fileName", 0, 100)
+                                    (applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(1, freshNotif)
                                     val sessionUri = driveService.initResumableSession(
                                         fileName, mimeType, fileSize, remoteFolderId
                                     )
