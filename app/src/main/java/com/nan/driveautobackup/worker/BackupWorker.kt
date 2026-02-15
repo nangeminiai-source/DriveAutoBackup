@@ -386,6 +386,7 @@ class BackupWorker @AssistedInject constructor(
                                             result
                                         } else null
                                     }
+                                }
                             } catch (e: java.io.IOException) {
                                 // ============ NETWORK ERROR → PAUSE ============
                                 android.util.Log.d("BackupWorker", "Upload interrupted: ${e.message}")
