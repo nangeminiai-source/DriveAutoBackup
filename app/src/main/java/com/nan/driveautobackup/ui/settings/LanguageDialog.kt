@@ -39,25 +39,27 @@ fun LanguageDialog(
     val scope = rememberCoroutineScope()
     
     Dialog(onDismissRequest = onDismiss) {
+        val dimens = AppDimens.get()
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(dimens.dialogPadding),
             colors = CardDefaults.cardColors(containerColor = Card),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(8.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp)
+                modifier = Modifier.padding(dimens.dialogPaddingInner)
             ) {
                 // Header
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(bottom = dimens.itemSpacing)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(dimens.iconContainerSize)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(BlueLight),
                         contentAlignment = Alignment.Center
                     ) {
@@ -65,13 +67,13 @@ fun LanguageDialog(
                             painter = painterResource(id = R.drawable.ic_globe),
                             contentDescription = null,
                             tint = BlueDark,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(dimens.iconSize)
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
                     Text(
-                        text = "Pilih Bahasa",
-                        fontSize = 18.sp,
+                        text = AppStrings.selectLanguageTitle,
+                        fontSize = dimens.dialogTitleSize,
                         fontWeight = FontWeight.Bold,
                         color = Foreground
                     )
@@ -79,7 +81,7 @@ fun LanguageDialog(
                 
                 Divider(color = Border)
                 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(dimens.itemSpacing))
                 
                 // Indonesia Option
                 LanguageOption(
@@ -90,11 +92,8 @@ fun LanguageDialog(
                     onClick = {
                         if (currentLanguage != "id") {
                             scope.launch {
-                                // 1. Save to DataStore (AWAIT completion)
                                 onLanguageSelected("id")
-                                // 2. Update AppStrings immediately (so restart reads correct value)
                                 AppStrings.language = "id"
-                                // 3. NOW restart app safely
                                 restartApp(context)
                             }
                         } else {
@@ -103,7 +102,7 @@ fun LanguageDialog(
                     }
                 )
                 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
                 
                 // English Option
                 LanguageOption(
@@ -114,11 +113,8 @@ fun LanguageDialog(
                     onClick = {
                         if (currentLanguage != "en") {
                             scope.launch {
-                                // 1. Save to DataStore (AWAIT completion)
                                 onLanguageSelected("en")
-                                // 2. Update AppStrings immediately (so restart reads correct value)
                                 AppStrings.language = "en"
-                                // 3. NOW restart app safely
                                 restartApp(context)
                             }
                         } else {
@@ -127,14 +123,14 @@ fun LanguageDialog(
                     }
                 )
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
                 // Info text
                 Text(
-                    text = "Aplikasi akan dimulai ulang untuk menerapkan perubahan bahasa",
-                    fontSize = 12.sp,
+                    text = AppStrings.languageRestartInfo,
+                    fontSize = dimens.captionSize,
                     color = MutedForeground,
-                    lineHeight = 16.sp
+                    lineHeight = dimens.subtitleLineHeight
                 )
             }
         }

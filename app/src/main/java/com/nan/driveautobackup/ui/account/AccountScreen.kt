@@ -28,6 +28,7 @@ import com.nan.driveautobackup.ui.auth.AuthViewModel
 import com.nan.driveautobackup.ui.components.*
 import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
 import com.nan.driveautobackup.ui.settings.SettingsViewModel
+import com.nan.driveautobackup.ui.main.MainScreenState
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 
@@ -97,6 +98,7 @@ fun AccountScreen(
                         Button(
                             onClick = {
                                 showLogoutDialog = false
+                                MainScreenState.lastSelectedPage = 0
                                 authViewModel.signOut()
                             },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),
@@ -358,7 +360,6 @@ private fun AccountMainContent(
                     // Minimum 3% width so segments stay visible on large storage accounts
                     val minBarFraction = 0.03f
                     val displayUsageProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
-                    val displayBackupProgress = if (backupProgress > 0f) backupProgress.coerceAtLeast(minBarFraction) else 0f
 
                     Box(
                         modifier = Modifier
@@ -380,7 +381,7 @@ private fun AccountMainContent(
                         if (backupProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(Primary)
                             )

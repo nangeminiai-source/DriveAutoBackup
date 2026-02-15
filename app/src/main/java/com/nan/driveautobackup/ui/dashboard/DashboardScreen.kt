@@ -210,7 +210,6 @@ fun DashboardContent(
                     // Minimum 3% width so segments stay visible on large storage accounts
                     val minBarFraction = 0.03f
                     val displayUsageProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
-                    val displayBackupProgress = if (backupProgress > 0f) backupProgress.coerceAtLeast(minBarFraction) else 0f
 
                     Box(
                         modifier = Modifier
@@ -232,7 +231,7 @@ fun DashboardContent(
                         if (backupProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(Primary)
                             )

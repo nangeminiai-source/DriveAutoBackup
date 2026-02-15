@@ -203,6 +203,15 @@ object AppStrings {
     val languageDesc: String
         get() = if (language == "en") "Choose app language" else "Pilih bahasa aplikasi"
     
+    val selectLanguageTitle: String
+        get() = if (language == "en") "Select Language" else "Pilih Bahasa"
+    
+    val languageRestartInfo: String
+        get() = if (language == "en") 
+            "App will restart to apply the language change"
+        else 
+            "Aplikasi akan dimulai ulang untuk menerapkan perubahan bahasa"
+    
     // ============ HISTORY SCREEN ============
     val historyTitle: String
         get() = if (language == "en") "History" else "Riwayat"
