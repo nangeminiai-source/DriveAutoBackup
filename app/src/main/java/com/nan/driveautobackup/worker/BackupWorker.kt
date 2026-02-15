@@ -292,9 +292,26 @@ class BackupWorker @AssistedInject constructor(
                         // ============ LARGE FILE: RESUMABLE UPLOAD WITH SESSION PERSISTENCE ============
                         val inputStream = applicationContext.contentResolver.openInputStream(item.uri)
                         if (inputStream != null) {
-                            // Show initial notification
+                            // Check for existing session FIRST (before showing notification)
+                            val existingSession = resumeSessionDao.getByPath(filePath)
+                            
+                            // Clean up expired sessions (older than 7 days)
+                            val oneWeekAgo = System.currentTimeMillis() - (7 * 24 * 60 * 60 * 1000L)
+                            resumeSessionDao.deleteExpired(oneWeekAgo)
+                            
+                            val isResuming = existingSession != null && existingSession.createdAt > oneWeekAgo
+                            
+                            // Show initial notification (resume-aware)
                             val actionLabel = if (existingDriveFileId != null) "Updating" else "Uploading"
-                            val initNotification = createProgressNotification("$actionLabel $fileName", 0, 100)
+                            val initText = if (isResuming && existingSession!!.bytesUploaded > 0) {
+                                "Melanjutkan $fileName (${formatFileSize(existingSession.bytesUploaded)}/${formatFileSize(fileSize)})"
+                            } else {
+                                "$actionLabel $fileName"
+                            }
+                            val initPercent = if (isResuming && existingSession!!.bytesUploaded > 0) {
+                                (existingSession.bytesUploaded * 100 / fileSize).toInt()
+                            } else 0
+                            val initNotification = createProgressNotification(initText, initPercent, 100)
                             val initMgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                             initMgr.notify(1, initNotification)
                             
@@ -307,21 +324,23 @@ class BackupWorker @AssistedInject constructor(
                                     val notification = createProgressNotification(progressText, percent, 100)
                                     val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                     mgr.notify(1, notification)
+                                    
+                                    // Persist progress to DB (so next resume shows correct initial %)
+                                    kotlinx.coroutines.runBlocking {
+                                        try {
+                                            resumeSessionDao.getByPath(filePath)?.let { session ->
+                                                resumeSessionDao.upsert(session.copy(bytesUploaded = bytesUploaded))
+                                            }
+                                        } catch (_: Exception) { }
+                                    }
                                 }
                             }
                             
                             try {
-                                // Check for existing session (interrupted upload)
-                                val existingSession = resumeSessionDao.getByPath(filePath)
-                                
-                                // Clean up expired sessions (older than 7 days)
-                                val oneWeekAgo = System.currentTimeMillis() - (7 * 24 * 60 * 60 * 1000L)
-                                resumeSessionDao.deleteExpired(oneWeekAgo)
-                                
-                                if (existingSession != null && existingSession.createdAt > oneWeekAgo) {
+                                if (isResuming) {
                                     // ======== RESUME from saved session ========
                                     val resumeResult = driveService.resumeUpload(
-                                        existingSession.sessionUri, inputStream, fileSize, progressCallback
+                                        existingSession!!.sessionUri, inputStream, fileSize, progressCallback
                                     )
                                     
                                     if (resumeResult != null) {

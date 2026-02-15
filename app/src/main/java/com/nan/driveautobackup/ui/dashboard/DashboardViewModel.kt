@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -145,7 +146,11 @@ class DashboardViewModel @Inject constructor(
             )
             .build()
 
-        workManager.enqueue(backupRequest)
+        workManager.enqueueUniqueWork(
+            "manual_backup",
+            ExistingWorkPolicy.KEEP,  // If already running/queued, ignore new request
+            backupRequest
+        )
     }
 
     fun signOut() {
