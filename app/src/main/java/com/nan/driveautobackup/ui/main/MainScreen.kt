@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -152,8 +153,9 @@ fun MainScreen(
         selectedTab = 0
     }
 
-    // WhatsApp-style: shift main content left when legal overlay opens (draw-phase only = smooth)
-    val scaffoldOffsetPx by animateFloatAsState(
+    // WhatsApp-style: shift main content left when legal overlay opens
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val scaffoldOffsetFraction by animateFloatAsState(
         targetValue = if (legalScreenStack.isNotEmpty()) -1f / 3f else 0f,
         animationSpec = tween(300),
         label = "scaffoldOffset"
@@ -163,8 +165,8 @@ fun MainScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // Layer 1: Main Scaffold with navbar
         Scaffold(
-        modifier = Modifier.graphicsLayer {
-            translationX = size.width * scaffoldOffsetPx
+        modifier = Modifier.offset {
+            IntOffset(x = (screenWidthDp * scaffoldOffsetFraction).dp.roundToPx(), y = 0)
         },
         bottomBar = {
             Box(
