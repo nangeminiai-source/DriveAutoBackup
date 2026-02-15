@@ -292,9 +292,12 @@ class BackupWorker @AssistedInject constructor(
                             driveService.uploadFileResumable(
                                 inputStream, fileName, mimeType, fileSize, remoteFolderId
                             ) { bytesUploaded, totalBytes ->
-                                // Update notification with byte-level progress
+                                // Update notification directly (not suspend — safe in lambda)
                                 val percent = if (totalBytes > 0) (bytesUploaded * 100 / totalBytes).toInt() else 0
-                                setForeground(createForegroundInfo("Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})", percent, 100))
+                                val progressText = "Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
+                                val notification = createProgressNotification(progressText, percent, 100)
+                                val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                mgr.notify(1, notification)  // ID 1 = same as foreground notification
                             }
                         } else null
                     } else {
@@ -758,6 +761,34 @@ class BackupWorker @AssistedInject constructor(
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    // Non-suspend notification builder — safe to call from progress callbacks (lambdas)
+    // Returns Notification directly instead of ForegroundInfo
+    private fun createProgressNotification(progress: String, current: Int, total: Int): Notification {
+        val id = "backup_channel"
+        val title = "Backup in Progress"
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW)
+            manager.createNotificationChannel(channel)
+        }
+        
+        val bigTextStyle = NotificationCompat.BigTextStyle()
+            .setBigContentTitle(title)
+            .bigText(progress)
+        
+        return NotificationCompat.Builder(applicationContext, id)
+            .setContentTitle(title)
+            .setContentText(progress)
+            .setStyle(bigTextStyle)
+            .setSmallIcon(R.drawable.ic_notification_upload)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(total, current, false)
+            .setSubText("$current%")
+            .build()
     }
 
     private fun createForegroundInfo(progress: String, current: Int = 0, total: Int = 0): ForegroundInfo {
