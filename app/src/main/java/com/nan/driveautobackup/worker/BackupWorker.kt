@@ -482,11 +482,100 @@ class BackupWorker @AssistedInject constructor(
     // - Force stop
     // - Drive sync delays
     // - App reinstall
+    // - User renames/moves folder in Drive
     // - User deletes folder from Drive
     
+    companion object {
+        // appProperties key/value used to tag the root folder in Drive
+        // This is invisible to the user and survives rename/move
+        private const val APP_PROPERTY_KEY = "app"
+        private const val APP_PROPERTY_VALUE = "DriveAutoBackup"
+    }
+    
+    /**
+     * Get or create root folder with ID-BASED verification + appProperties fallback.
+     * 
+     * Flow (4 steps, each more expensive than the last):
+     * 1. Check local cache → verify by ID (not by name!) → survives rename & move
+     * 2. Search by appProperties → finds folder even after rename (reinstall safe)
+     * 3. Search by name (legacy fallback) → tag with appProperties for next time
+     * 4. Create new folder + tag with appProperties + cache ID
+     */
     private suspend fun getOrCreateRootFolder(name: String): String? {
         val cachePath = "root/$name"
-        return getOrCreateFolderWithCache(name, null, cachePath)
+        val FIVE_MINUTES = 5 * 60 * 1000L
+        
+        // ============ STEP 1: CHECK LOCAL CACHE ============
+        val cached = folderCacheDao.getByPath(cachePath)
+        
+        if (cached != null) {
+            val timeSinceCreated = System.currentTimeMillis() - cached.createdAt
+            
+            // GRACE PERIOD: < 5 MINUTES → trust the cache
+            if (timeSinceCreated < FIVE_MINUTES) {
+                return cached.driveId
+            }
+            
+            // > 5 MINUTES: VERIFY BY ID (not by name!)
+            // This is the key change — folder survives rename & move
+            when (val verifyResult = driveService.verifyFolderById(cached.driveId)) {
+                is DriveService.FolderSearchResult.Found -> {
+                    // Folder still exists (even if renamed/moved) → use it
+                    return verifyResult.folderId
+                }
+                is DriveService.FolderSearchResult.NotFound -> {
+                    // Folder trashed or deleted → clear cache, continue to step 2
+                    folderCacheDao.deleteByPath(cachePath)
+                }
+                is DriveService.FolderSearchResult.Error -> {
+                    // Network error → use cached ID (safer than creating duplicate)
+                    return cached.driveId
+                }
+            }
+        }
+        
+        // ============ STEP 2: SEARCH BY APP PROPERTIES ============
+        // Handles reinstall + rename scenario (ID lost but appProperties survives)
+        when (val appPropResult = driveService.searchFolderByAppProperty(APP_PROPERTY_KEY, APP_PROPERTY_VALUE)) {
+            is DriveService.FolderSearchResult.Found -> {
+                // Found via appProperties! Cache and use
+                folderCacheDao.insert(FolderCache(cachePath, appPropResult.folderId))
+                return appPropResult.folderId
+            }
+            is DriveService.FolderSearchResult.NotFound -> {
+                // Not found via appProperties, continue to step 3
+            }
+            is DriveService.FolderSearchResult.Error -> {
+                // Network error → cannot safely continue
+                return null
+            }
+        }
+        
+        // ============ STEP 3: SEARCH BY NAME (LEGACY FALLBACK) ============
+        // For existing users who haven't been tagged with appProperties yet
+        when (val nameResult = driveService.searchFolderSafe(name, null)) {
+            is DriveService.FolderSearchResult.Found -> {
+                // Found by name → tag with appProperties for future lookups + cache
+                driveService.tagFolderWithAppProperty(nameResult.folderId, APP_PROPERTY_KEY, APP_PROPERTY_VALUE)
+                folderCacheDao.insert(FolderCache(cachePath, nameResult.folderId))
+                return nameResult.folderId
+            }
+            is DriveService.FolderSearchResult.NotFound -> {
+                // Continue to step 4
+            }
+            is DriveService.FolderSearchResult.Error -> {
+                // Network error → cannot safely continue
+                return null
+            }
+        }
+        
+        // ============ STEP 4: CREATE NEW FOLDER ============
+        // Brand new user or folder was deleted from Drive
+        val folderId = driveService.createFolder(name, null, mapOf(APP_PROPERTY_KEY to APP_PROPERTY_VALUE))
+        if (folderId != null) {
+            folderCacheDao.insert(FolderCache(cachePath, folderId))
+        }
+        return folderId
     }
 
     private suspend fun getOrCreateSubFolder(name: String, parentId: String): String? {
@@ -496,12 +585,12 @@ class BackupWorker @AssistedInject constructor(
     
     /**
      * Smart folder get/create with local cache and GRACE PERIOD protection.
+     * Used for SUBFOLDERS only (root folder has its own enhanced logic above).
      * 
-     * Logic (same as file protection for consistency):
+     * Logic:
      * 1. Check local cache first (fast, survives force stop)
      * 2. If cached + created < 5 min ago → USE CACHED ID directly (no Drive check)
-     *    - This handles Drive sync delay safely!
-     * 3. If cached + created > 5 min ago → verify with Drive
+     * 3. If cached + created > 5 min ago → verify with Drive by name
      *    - Exists: use it ✓
      *    - Deleted by user: clear cache, create new ✓
      *    - Network error: use cached ID (safer than creating duplicate) ✓
@@ -572,7 +661,7 @@ class BackupWorker @AssistedInject constructor(
     }
     
     /**
-     * Create folder and immediately cache the ID.
+     * Create subfolder and immediately cache the ID.
      */
     private suspend fun createAndCacheFolder(
         name: String, 

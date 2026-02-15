@@ -47,7 +47,7 @@ class DriveService @Inject constructor(
             .build()
     }
 
-    suspend fun createFolder(name: String, parentId: String? = null): String? = withContext(Dispatchers.IO) {
+    suspend fun createFolder(name: String, parentId: String? = null, appProperties: Map<String, String>? = null): String? = withContext(Dispatchers.IO) {
         val service = getDriveService() ?: return@withContext null
         
         val fileMetadata = com.google.api.services.drive.model.File()
@@ -56,6 +56,10 @@ class DriveService @Inject constructor(
         
         if (parentId != null) {
             fileMetadata.parents = listOf(parentId)
+        }
+        
+        if (appProperties != null) {
+            fileMetadata.appProperties = appProperties
         }
 
         try {
@@ -127,6 +131,73 @@ class DriveService @Inject constructor(
             e.printStackTrace()
         }
         return@withContext null
+    }
+    
+    // ============ ID-BASED FOLDER VERIFICATION ============
+    // Verify folder exists by ID (not by name) — survives rename & move
+    suspend fun verifyFolderById(folderId: String): FolderSearchResult = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext FolderSearchResult.Error
+        
+        try {
+            val file = service.files().get(folderId)
+                .setFields("id, trashed")
+                .execute()
+            
+            if (file.getTrashed() == true) {
+                return@withContext FolderSearchResult.NotFound
+            }
+            return@withContext FolderSearchResult.Found(file.id)
+        } catch (e: com.google.api.client.googleapis.json.GoogleJsonResponseException) {
+            // 404 = folder deleted permanently
+            if (e.statusCode == 404) {
+                return@withContext FolderSearchResult.NotFound
+            }
+            e.printStackTrace()
+            return@withContext FolderSearchResult.Error
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext FolderSearchResult.Error
+        }
+    }
+    
+    // ============ APP PROPERTIES SEARCH ============
+    // Search folder by hidden appProperties tag — works even after rename
+    suspend fun searchFolderByAppProperty(key: String, value: String): FolderSearchResult = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext FolderSearchResult.Error
+        
+        val query = "mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='$key' and value='$value' } and trashed = false"
+        
+        try {
+            val result = service.files().list()
+                .setQ(query)
+                .setSpaces("drive")
+                .setFields("files(id, name)")
+                .execute()
+            
+            if (result.files.isNotEmpty()) {
+                return@withContext FolderSearchResult.Found(result.files[0].id)
+            }
+            return@withContext FolderSearchResult.NotFound
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext FolderSearchResult.Error
+        }
+    }
+    
+    // ============ TAG FOLDER WITH APP PROPERTY ============
+    // Set hidden appProperties on existing folder (for migrating old folders)
+    suspend fun tagFolderWithAppProperty(folderId: String, key: String, value: String): Boolean = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext false
+        
+        try {
+            val metadata = com.google.api.services.drive.model.File()
+            metadata.appProperties = mapOf(key to value)
+            service.files().update(folderId, metadata).execute()
+            return@withContext true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return@withContext false
+        }
     }
 
     suspend fun uploadFile(
