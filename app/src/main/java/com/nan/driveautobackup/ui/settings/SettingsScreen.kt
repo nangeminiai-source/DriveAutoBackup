@@ -478,6 +478,7 @@ fun SettingsNavRow(
             )
         }
         if (value.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = value,
                 fontSize = dimens.valueTextSize,
