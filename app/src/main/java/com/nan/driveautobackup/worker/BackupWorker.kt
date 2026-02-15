@@ -296,12 +296,27 @@ class BackupWorker @AssistedInject constructor(
                             initMgr.notify(1, initNotification)
                             
                             // Progress callback (reused by both fresh and resume paths)
+                            // Also handles debug signals: -1=resume offset info, -2=error status
                             val progressCallback = { bytesUploaded: Long, totalBytes: Long ->
-                                val percent = if (totalBytes > 0) (bytesUploaded * 100 / totalBytes).toInt() else 0
-                                val progressText = "Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
-                                val notification = createProgressNotification(progressText, percent, 100)
-                                val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                mgr.notify(1, notification)
+                                if (bytesUploaded == -1L) {
+                                    // Debug: show resume offset 
+                                    val debugText = "[DEBUG] Google bilang sudah ${formatFileSize(totalBytes)} terupload"
+                                    val notification = createProgressNotification(debugText, 0, 100)
+                                    val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                    mgr.notify(1, notification)
+                                } else if (bytesUploaded == -2L) {
+                                    // Debug: show error status code
+                                    val debugText = "[DEBUG] Status check error: code=${totalBytes}"
+                                    val notification = createProgressNotification(debugText, 0, 100)
+                                    val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                    mgr.notify(1, notification)
+                                } else if (bytesUploaded >= 0 && totalBytes > 0) {
+                                    val percent = (bytesUploaded * 100 / totalBytes).toInt()
+                                    val progressText = "Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
+                                    val notification = createProgressNotification(progressText, percent, 100)
+                                    val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                                    mgr.notify(1, notification)
+                                }
                             }
                             
                             try {

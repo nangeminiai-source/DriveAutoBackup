@@ -435,9 +435,17 @@ class DriveService @Inject constructor(
                 return@withContext driveFile.id
             } else if (statusCode == 308) {
                 // Resume Incomplete — parse Range header to know bytes uploaded
-                val rangeHeader = statusResponse.headers["Range"] as? String
-                statusResponse.disconnect()
+                // Try multiple access methods (property, map key, lowercase key)
+                val rangeHeader = statusResponse.headers.range
+                    ?: statusResponse.headers["Range"] as? String
+                    ?: statusResponse.headers["range"] as? String
+                
+                // Also log ALL headers for debugging
+                val allHeaders = statusResponse.headers.entries.joinToString(", ") { "${it.key}=${it.value}" }
+                android.util.Log.d("DriveService", "resumeUpload: ALL headers: $allHeaders")
                 android.util.Log.d("DriveService", "resumeUpload: Range header='$rangeHeader'")
+                
+                statusResponse.disconnect()
                 bytesAlreadyUploaded = if (rangeHeader != null) {
                     // Range header format: "bytes=0-12345" (inclusive)
                     val lastByte = rangeHeader.substringAfter("-").toLongOrNull() ?: 0L
@@ -446,9 +454,15 @@ class DriveService @Inject constructor(
                     0L // No bytes uploaded yet, start from beginning
                 }
                 android.util.Log.d("DriveService", "resumeUpload: bytesAlreadyUploaded=$bytesAlreadyUploaded")
+                
+                // Signal debug info through progress callback (-1 = debug, bytesAlreadyUploaded)
+                // BackupWorker will show this in notification
+                onProgress?.invoke(-1L, bytesAlreadyUploaded)
             } else {
                 // 404/410 = session expired, others = unexpected error
                 android.util.Log.e("DriveService", "resumeUpload: session invalid/expired, status=$statusCode")
+                // Signal error status through progress callback (-2 = error status, statusCode)
+                onProgress?.invoke(-2L, statusCode.toLong())
                 statusResponse.disconnect()
                 return@withContext null  // BackupWorker will create a fresh session
             }
