@@ -53,6 +53,7 @@ class DriveService @Inject constructor(
         val fileMetadata = com.google.api.services.drive.model.File()
         fileMetadata.name = name
         fileMetadata.mimeType = "application/vnd.google-apps.folder"
+        fileMetadata.set("folderColorRgb", "#16a765") // Dark green - app brand color
         
         if (parentId != null) {
             fileMetadata.parents = listOf(parentId)
