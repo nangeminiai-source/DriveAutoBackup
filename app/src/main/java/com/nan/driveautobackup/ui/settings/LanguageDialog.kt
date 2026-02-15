@@ -72,7 +72,7 @@ fun LanguageDialog(
                     }
                     Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
                     Text(
-                        text = AppStrings.selectLanguageTitle,
+                        text = AppStrings.dialogLanguageTitle,
                         fontSize = dimens.dialogTitleSize,
                         fontWeight = FontWeight.Bold,
                         color = Foreground
@@ -127,7 +127,7 @@ fun LanguageDialog(
                 
                 // Info text
                 Text(
-                    text = AppStrings.languageRestartInfo,
+                    text = AppStrings.dialogRestartInfo,
                     fontSize = dimens.captionSize,
                     color = MutedForeground,
                     lineHeight = dimens.subtitleLineHeight
