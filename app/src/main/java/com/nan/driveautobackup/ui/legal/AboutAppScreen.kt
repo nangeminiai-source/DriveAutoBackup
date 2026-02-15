@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -31,7 +32,8 @@ import com.nan.driveautobackup.ui.theme.*
 fun AboutAppScreen(
     onBack: () -> Unit,
     onNavigateToPrivacyPolicy: () -> Unit,
-    onNavigateToTermsOfService: () -> Unit
+    onNavigateToTermsOfService: () -> Unit,
+    lazyListState: LazyListState = LazyListState()
 ) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
@@ -49,6 +51,7 @@ fun AboutAppScreen(
         
         // Scrollable content
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,

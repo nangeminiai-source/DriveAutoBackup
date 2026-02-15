@@ -37,6 +37,7 @@ import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
@@ -117,6 +118,10 @@ fun MainScreen(
 ) {
     // ============ LEGAL SCREEN OVERLAY STACK ============
     var legalScreenStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    
+    // Scroll states hoisted outside AnimatedContent to survive screen recreation
+    val securityPrivacyScrollState = remember { LazyListState() }
+    val aboutAppScrollState = remember { LazyListState() }
     
     // Collect notification state for NotificationSettingsScreen
     val notifications by settingsViewModel.notifications.collectAsState()
@@ -290,7 +295,8 @@ fun MainScreen(
                 when (it) {
                     "security_privacy" -> SecurityPrivacyScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
-                        onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" }
+                        onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" },
+                        lazyListState = securityPrivacyScrollState
                     )
                     "notifications" -> NotificationSettingsScreen(
                         isNotificationsEnabled = notifications,
@@ -303,7 +309,8 @@ fun MainScreen(
                     "about_app" -> AboutAppScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
                         onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" },
-                        onNavigateToTermsOfService = { legalScreenStack = legalScreenStack + "terms_of_service" }
+                        onNavigateToTermsOfService = { legalScreenStack = legalScreenStack + "terms_of_service" },
+                        lazyListState = aboutAppScrollState
                     )
                     "privacy_policy" -> PrivacyPolicyScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) }

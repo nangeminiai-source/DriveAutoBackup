@@ -3,6 +3,7 @@ package com.nan.driveautobackup.ui.legal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,7 +24,8 @@ import com.nan.driveautobackup.ui.theme.*
 @Composable
 fun SecurityPrivacyScreen(
     onBack: () -> Unit,
-    onNavigateToPrivacyPolicy: () -> Unit
+    onNavigateToPrivacyPolicy: () -> Unit,
+    lazyListState: LazyListState = LazyListState()
 ) {
     val dimens = AppDimens.get()
     
@@ -40,6 +42,7 @@ fun SecurityPrivacyScreen(
         
         // Scrollable content
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,

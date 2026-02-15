@@ -337,7 +337,10 @@ private fun AccountMainContent(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Progress bar
+                    // Progress bar - segmented: Backup (green) + Lainnya (dark gray)
+                    val backupProgress = if (driveUsage > 0 && usageProgress > 0f)
+                        (totalSize.toFloat() / driveUsage.toFloat()) * usageProgress else 0f
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -345,13 +348,24 @@ private fun AccountMainContent(
                             .clip(RoundedCornerShape(4.dp))
                             .background(Muted)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(usageProgress)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Primary)
-                        )
+                        // Layer 1: Total usage (Backup + Others) in dark gray
+                        if (usageProgress > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(usageProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(MutedForeground)
+                            )
+                        }
+                        // Layer 2: Backup portion in green (overlaid on left)
+                        if (backupProgress > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(Primary)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
