@@ -288,7 +288,11 @@ class BackupWorker @AssistedInject constructor(
                         // Stream directly from SAF URI — no temp file copy, no 2x storage
                         val inputStream = applicationContext.contentResolver.openInputStream(item.uri)
                         if (inputStream != null) {
-                            setForeground(createForegroundInfo("Uploading $fileName", 0, 100))
+                            // Use createProgressNotification (not createForegroundInfo) to avoid "Memeriksa 0 dari 100 file"
+                            val initNotification = createProgressNotification("Uploading $fileName", 0, 100)
+                            val initMgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                            initMgr.notify(1, initNotification)
+                            
                             driveService.uploadFileResumable(
                                 inputStream, fileName, mimeType, fileSize, remoteFolderId
                             ) { bytesUploaded, totalBytes ->
@@ -297,7 +301,7 @@ class BackupWorker @AssistedInject constructor(
                                 val progressText = "Uploading $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
                                 val notification = createProgressNotification(progressText, percent, 100)
                                 val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                                mgr.notify(1, notification)  // ID 1 = same as foreground notification
+                                mgr.notify(1, notification)
                             }
                         } else null
                     } else {
@@ -312,6 +316,14 @@ class BackupWorker @AssistedInject constructor(
                                 tempFile.delete()
                             }
                         } else null
+                    }
+                    
+                    // ============ NETWORK CHECK FOR LARGE FILES ============
+                    // If resumable upload failed, check network IMMEDIATELY
+                    // to pause instead of logging as "failed"
+                    if (fileId == null && fileSize > LARGE_FILE_THRESHOLD && !isNetworkAvailable()) {
+                        setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                        return Pair(-1, -1) // Pause and retry later
                     }
                     
                     // ============ POST-UPLOAD LOGIC (same for both paths) ============
