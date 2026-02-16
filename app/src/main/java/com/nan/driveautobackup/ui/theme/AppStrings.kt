@@ -794,16 +794,27 @@ object AppStrings {
     
     val quickTips: String
         get() = if (language == "en") "Quick Tips" else "Tips Cepat"
-    
+
     val quickTipsContent: String
-        get() = if (language == "en") 
-            "• Enable Safety Check for maximum security\n• Use WiFi for large file backups\n• Check backup history regularly\n• Store important files in more than one place"
-        else 
-            "• Aktifkan Safety Check untuk keamanan maksimal\n• Gunakan WiFi untuk backup file besar\n• Periksa riwayat backup secara berkala\n• Simpan file penting di lebih dari satu tempat"
-    
+        get() = if (language == "en")
+            "• Use WiFi for large file backups\n• Check backup history regularly\n• Store important files in more than one place\n• Check connection before large uploads"
+        else
+            "• Gunakan WiFi untuk backup file besar\n• Periksa riwayat backup secara berkala\n• Simpan file penting di lebih dari satu tempat\n• Cek koneksi internet sebelum upload besar" + "\n• Cek koneksi internet sebelum upload besar"
+
     // ============ ABOUT APP SCREEN ============
     val aboutAppTitle: String
         get() = if (language == "en") "About App" else "Tentang Aplikasi"
+
+// ... (skipping lines 808-1179) ...
+
+    val faqHelpQ4: String
+        get() = if (language == "en") "How does Auto Delete work?" else "Bagaimana cara kerja Auto Delete?"
+    
+    val faqHelpA4: String
+        get() = if (language == "en")
+            "If enabled, local files will be automatically deleted after successful upload to Google Drive. Deletion occurs at least 1 day after upload is complete. Before deletion, the system automatically verifies file size and MD5 to ensure safety."
+        else
+            "Jika diaktifkan, file lokal akan otomatis dihapus setelah berhasil di-upload ke Google Drive. Penghapusan dilakukan minimal 1 hari setelah upload selesai. Sebelum penghapusan, sistem otomatis memverifikasi ukuran dan MD5 untuk menjamin keamanan."
     
     val version: String
         get() = if (language == "en") "Version" else "Versi"
@@ -1108,7 +1119,10 @@ object AppStrings {
             "Jika Anda mengaktifkan fitur Auto Delete, file lokal akan dihapus secara otomatis setelah berhasil di-upload ke Google Drive. Dengan mengaktifkan fitur ini, Anda memahami dan menerima risiko kehilangan file lokal."
     
     val tosSection6Bullet1: String
-        get() = if (language == "en") "Make sure Safety Check is active for verification before deletion." else "Pastikan Safety Check aktif untuk verifikasi sebelum penghapusan."
+        get() = if (language == "en") 
+            "Security verification system (Safety Check) is always automatically active to ensure files in Google Drive are valid (size & MD5) before local files are deleted."
+        else 
+            "Sistem verifikasi keamanan (Safety Check) selalu aktif secara otomatis untuk memastikan file di Google Drive valid (ukuran & MD5) sebelum file lokal dihapus."
     
     val tosSection6Bullet2: String
         get() = if (language == "en") "Developer is not responsible for deleted files." else "Developer tidak bertanggung jawab atas file yang terhapus."
@@ -1165,23 +1179,16 @@ object AppStrings {
         else
             "Ya! Setelah Anda mengaktifkan folder untuk backup, aplikasi akan secara otomatis mem-backup file baru sesuai jadwal yang Anda tentukan di Pengaturan > Jadwal Backup."
     
-    val faqHelpQ3: String
-        get() = if (language == "en") "What is Safety Check?" else "Apa itu Safety Check?"
-    
-    val faqHelpA3: String
-        get() = if (language == "en")
-            "Safety Check is a security feature that verifies file size and MD5 checksum before deleting local files. This ensures your files are truly safely stored in Google Drive before being deleted from your device."
-        else
-            "Safety Check adalah fitur keamanan yang memverifikasi ukuran file dan MD5 checksum sebelum menghapus file lokal. Ini memastikan file Anda benar-benar tersimpan dengan aman di Google Drive sebelum dihapus dari perangkat."
+
     
     val faqHelpQ4: String
         get() = if (language == "en") "How does Auto Delete work?" else "Bagaimana cara kerja Auto Delete?"
     
     val faqHelpA4: String
-        get() = if (language == "en")
-            "When enabled, local files will be automatically deleted after successfully uploading to Google Drive. You can choose to delete immediately or after several days."
-        else
-            "Jika diaktifkan, file lokal akan dihapus otomatis setelah berhasil di-upload ke Google Drive. Anda bisa memilih untuk menghapus langsung atau setelah beberapa hari."
+        get() = if (language == "en") 
+            "If enabled, local files will be automatically deleted after successful upload to Google Drive. Deletion occurs at least 1 day after upload is complete, according to the duration you set.\n\nBefore deletion, the system verifies file size and data integrity (MD5) to ensure the file is safely stored in Google Drive. If verification fails, the local file will not be deleted."
+        else 
+            "Jika diaktifkan, file lokal akan otomatis dihapus setelah berhasil di-upload ke Google Drive. Penghapusan dilakukan minimal 1 hari setelah upload selesai, sesuai durasi yang Anda atur.\n\nSebelum penghapusan, sistem memverifikasi ukuran dan integritas data (MD5) untuk memastikan file tersimpan dengan aman di Google Drive. Jika verifikasi gagal, file lokal tidak akan dihapus."
     
     val faqHelpQ5: String
         get() = if (language == "en") "Will files deleted from Google Drive be re-uploaded?" else "Apakah file yang dihapus dari Google Drive akan di-upload ulang?"

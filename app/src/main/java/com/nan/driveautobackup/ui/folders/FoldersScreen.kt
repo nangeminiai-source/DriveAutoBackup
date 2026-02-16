@@ -44,10 +44,57 @@ fun FoldersScreen(
     // Cached computed values - only recalculate when folders change
     val enabledCount = remember(folders) { folders.count { it.isEnabled } }
     val totalCount = remember(folders) { folders.size }
+    
+    // Calculate total files across ALL folders
     val totalFiles = remember(folders) { folders.sumOf { it.totalFiles.coerceAtLeast(0) } }
+    
+    // Calculate total files ONLY in ENABLED folders
+    val activeTotalFiles = remember(folders) { 
+        folders.filter { it.isEnabled }.sumOf { it.totalFiles.coerceAtLeast(0) } 
+    }
     
     // Delete confirmation dialog state
     var folderToDelete by remember { mutableStateOf<BackupFolder?>(null) }
+
+    // ... (lines 52-181 skipped) ...
+
+                // Card 2: Total File
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(dimens.cardPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = AppStrings.totalFile,
+                            fontSize = dimens.subtitleSize,
+                            color = MutedForeground
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        
+                        // Style matches "Folder Aktif" card: Bold Active / Normal Total
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$activeTotalFiles",
+                                fontSize = dimens.statNumberSize,
+                                fontWeight = FontWeight.Bold,
+                                color = Foreground
+                            )
+                            Text(
+                                text = " / $totalFiles",
+                                fontSize = dimens.bodySize,
+                                color = MutedForeground,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                    }
+                }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()

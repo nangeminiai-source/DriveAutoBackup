@@ -72,6 +72,10 @@ class DashboardViewModel @Inject constructor(
     val lastJobRunTime: StateFlow<Long> = settingsRepository.lastJobRunTimeFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
+    // Auto-delete age settings (for debugging/display)
+    val autoDeleteAge: StateFlow<Long> = settingsRepository.autoDeleteAgeFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    
     // Storage quota from Google Drive
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
     val storageQuota: StateFlow<DriveService.StorageQuota?> = _storageQuota.asStateFlow()

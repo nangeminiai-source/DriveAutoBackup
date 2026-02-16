@@ -54,6 +54,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val recentLogs by dashboardViewModel.recentLogs.collectAsState()
+    val autoDeleteAge by dashboardViewModel.autoDeleteAge.collectAsState()
     var selectedFilter by remember { mutableStateOf(AppStrings.all) }
     
     // Track which date groups are expanded
@@ -240,7 +241,8 @@ fun HistoryScreen(
                     isExpanded = expandedGroups[group.dateKey] ?: false,
                     onToggle = {
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
-                    }
+                    },
+                    autoDeleteAge = autoDeleteAge
                 )
             }
         }
@@ -279,7 +281,8 @@ fun HistoryScreen(
 fun ExpandableDateCard(
     group: DateGroup,
     isExpanded: Boolean,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    autoDeleteAge: Long
 ) {
     val dimens = AppDimens.get()
     
@@ -373,7 +376,7 @@ fun ExpandableDateCard(
                     // Log items
                     group.logs.forEachIndexed { index, log ->
                         val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast)
+                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge)
                     }
                 }
             }
@@ -383,11 +386,38 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
     val isFailed = log.status == UploadStatus.FAILED
+    
+    // DEBUG: Auto Delete countdown logic
+    val autoDeleteDebugText = remember(log, autoDeleteAge) {
+        if (isSuccess && autoDeleteAge > 0 && log.driveFileId != null) {
+            val fileExists = java.io.File(log.filePath).exists()
+            if (fileExists) {
+                // Calculate remaining time based on UPLOAD TIMESTAMP
+                val age = System.currentTimeMillis() - log.timestamp
+                val remaining = autoDeleteAge - age
+                if (remaining > 0) {
+                    val hours = remaining / (1000 * 60 * 60)
+                    if (hours > 24) {
+                        val days = hours / 24
+                        "Hapus dalam ${days} hari"
+                    } else {
+                        "Hapus dalam ${hours} jam"
+                    }
+                } else {
+                    "Akan segera dihapus"
+                }
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+    }
     
     // Cached values
     val fileSizeText = remember(log.fileSize) { formatSize(log.fileSize) }
@@ -412,11 +442,24 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = "$fileSizeText  •  $timeText",
-                    fontSize = dimens.subtitleSize,
-                    color = MutedForeground
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "$fileSizeText  •  $timeText",
+                        fontSize = dimens.subtitleSize,
+                        color = MutedForeground
+                    )
+                    
+                    // Display Auto Delete Debug Info
+                    if (autoDeleteDebugText != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "•  $autoDeleteDebugText",
+                            fontSize = dimens.subtitleSize,
+                            color = Destructive, // Red color
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
             
             Spacer(modifier = Modifier.width(8.dp))
@@ -499,8 +542,9 @@ fun DateGroupHeader(
     isExpanded: Boolean,
     onToggle: () -> Unit
 ) {
-    // Redirect to new component
-    ExpandableDateCard(group = group, isExpanded = isExpanded, onToggle = onToggle)
+    // Redirect to new component with default 0L as we don't have access to ViewModel here easily in this legacy wrapper
+    // Ideally this wrapper shouldn't be used anymore
+    ExpandableDateCard(group = group, isExpanded = isExpanded, onToggle = onToggle, autoDeleteAge = 0L)
 }
 
 

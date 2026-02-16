@@ -52,10 +52,7 @@ fun HelpSupportScreen(
             question = AppStrings.faqHelpQ2,
             answer = AppStrings.faqHelpA2
         ),
-        FaqItem(
-            question = AppStrings.faqHelpQ3,
-            answer = AppStrings.faqHelpA3
-        ),
+
         FaqItem(
             question = AppStrings.faqHelpQ4,
             answer = AppStrings.faqHelpA4
