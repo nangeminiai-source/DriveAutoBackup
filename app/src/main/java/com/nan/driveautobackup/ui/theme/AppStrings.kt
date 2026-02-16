@@ -396,6 +396,9 @@ object AppStrings {
     val maxLabel: String
         get() = "Max"
     
+    val daysUnit: String
+        get() = if (language == "en") "days" else "hari"
+    
     // ============ BACKUP SCHEDULE DIALOG ============
     val backupScheduleTitle: String
         get() = if (language == "en") "Backup Schedule" else "Jadwal Backup"

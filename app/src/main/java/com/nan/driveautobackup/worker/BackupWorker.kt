@@ -100,7 +100,8 @@ class BackupWorker @AssistedInject constructor(
         val autoDeleteAge = settingsRepository.getAutoDelete()
         
         // Safety Check setting
-        val safetyCheckEnabled = settingsRepository.getSafetyCheck()
+        // Safety Check is ALWAYS enabled (hardened for SaaS - never risk data loss)
+        val safetyCheckEnabled = true
         
         // Count total files to upload for progress bar
         totalFilesToUpload = 0
@@ -230,7 +231,8 @@ class BackupWorker @AssistedInject constructor(
                         
                         if (existingLog != null && existingLog.fileSize == fileSize && existingLog.lastModified == lastModified) {
                             // Same file, not changed - SKIP
-                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled)
+                            // Pass upload timestamp for time-based auto-delete
+                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled, existingLog.timestamp)
                             continue
                         } else if (existingLog == null) {
                             // In Drive but not in DB (e.g. reinstall) - sync to DB, skip upload
@@ -243,7 +245,7 @@ class BackupWorker @AssistedInject constructor(
                                 status = UploadStatus.SUCCESS,
                                 driveFileId = driveFile.id
                             ))
-                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled)
+                            checkAndAutoDelete(item, autoDeleteAge, driveFile, fileSize, safetyCheckEnabled, System.currentTimeMillis())
                             continue
                         }
                         // File changed locally - will UPDATE existing file (not create duplicate)
@@ -450,16 +452,10 @@ class BackupWorker @AssistedInject constructor(
                         ))
                         success++
                         
-                        // Check Auto Delete (Newly Uploaded)
-                        // For newly uploaded files, we trust the upload was successful
-                        // Create a DriveFileInfo with the known size for safety check
-                        val newDriveFileInfo = DriveService.DriveFileInfo(
-                            id = fileId,
-                            name = fileName,
-                            size = fileSize,
-                            md5Checksum = null // Will be verified on next backup cycle if needed
-                        )
-                        checkAndAutoDelete(item, autoDeleteAge, newDriveFileInfo, fileSize, safetyCheckEnabled)
+                        // Auto-delete is SKIPPED for freshly uploaded files.
+                        // On the NEXT backup cycle, the file will be verified against
+                        // real Drive API data (size + MD5) before any deletion.
+                        // This prevents data loss if the upload was corrupt or incomplete.
                         
                     } else {
                         // Upload failed - check network immediately
@@ -524,16 +520,20 @@ class BackupWorker @AssistedInject constructor(
         autoDeleteAge: Long, 
         driveFileInfo: DriveService.DriveFileInfo?,
         localFileSize: Long,
-        safetyCheckEnabled: Boolean
+        safetyCheckEnabled: Boolean,
+        uploadTimestamp: Long
     ) {
         if (autoDeleteAge == 0L) return
         
-        val age = System.currentTimeMillis() - file.lastModified()
+        // "Immediately" (1L) is no longer supported for SaaS safety.
+        // Minimum grace period is 1 day. Treat legacy 1L as disabled.
+        if (autoDeleteAge == 1L) return
         
-        // Case 1: Start Immediately (1L)
-        // Case 2: Age > Limit
+        // Calculate age based on UPLOAD TIME, not file modification time.
+        // This ensures "7 days" means "7 days after backup", not "7 days after file was created".
+        val timeSinceUpload = System.currentTimeMillis() - uploadTimestamp
         
-        if (autoDeleteAge == 1L || age > autoDeleteAge) {
+        if (timeSinceUpload > autoDeleteAge) {
             // ============ SAFETY CHECK VERIFICATION ============
             if (safetyCheckEnabled && driveFileInfo != null) {
                 // Verify size

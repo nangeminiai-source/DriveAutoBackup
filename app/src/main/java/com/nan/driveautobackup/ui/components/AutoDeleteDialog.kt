@@ -1,18 +1,24 @@
 package com.nan.driveautobackup.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.nan.driveautobackup.ui.theme.*
@@ -22,6 +28,10 @@ data class DeleteOption(
     val millis: Long
 )
 
+private const val ONE_DAY_MS = 24 * 60 * 60 * 1000L
+private const val MIN_CUSTOM_DAYS = 1
+private const val MAX_CUSTOM_DAYS = 365
+
 @Composable
 fun AutoDeleteDialog(
     currentAge: Long,
@@ -30,13 +40,26 @@ fun AutoDeleteDialog(
 ) {
     val dimens = AppDimens.get()
     
-    val options = listOf(
+    val presets = listOf(
         DeleteOption(AppStrings.never, 0L),
-        DeleteOption(AppStrings.deleteImmediately, 1L),
-        DeleteOption(AppStrings.after1Day, 1 * 24 * 60 * 60 * 1000L),
-        DeleteOption(AppStrings.after7Days, 7 * 24 * 60 * 60 * 1000L),
-        DeleteOption(AppStrings.after30Days, 30 * 24 * 60 * 60 * 1000L)
+        DeleteOption(AppStrings.after1Day, 1 * ONE_DAY_MS),
+        DeleteOption(AppStrings.after7Days, 7 * ONE_DAY_MS),
+        DeleteOption(AppStrings.after30Days, 30 * ONE_DAY_MS)
     )
+    
+    // Determine if current value is a preset or custom
+    val currentPresetIndex = remember(currentAge) {
+        presets.indexOfFirst { it.millis == currentAge }
+    }
+    
+    var isCustomMode by remember { mutableStateOf(currentPresetIndex == -1 && currentAge > 0L) }
+    var customDays by remember { 
+        mutableStateOf(
+            if (currentPresetIndex == -1 && currentAge > 0L) {
+                (currentAge / ONE_DAY_MS).toString()
+            } else ""
+        ) 
+    }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -71,12 +94,16 @@ fun AutoDeleteDialog(
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    options.forEach { option ->
-                        val isSelected = currentAge == option.millis
+                    // Preset options
+                    presets.forEachIndexed { index, option ->
+                        val isSelected = !isCustomMode && currentAge == option.millis
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onAgeSelected(option.millis) }
+                                .clickable { 
+                                    isCustomMode = false
+                                    onAgeSelected(option.millis) 
+                                }
                                 .padding(vertical = dimens.itemSpacingSmall),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -108,18 +135,128 @@ fun AutoDeleteDialog(
                             )
                         }
                         
-                        // Divider except for last item
-                        if (option != options.last()) {
+                        if (index < presets.lastIndex) {
                             Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
+                        }
+                    }
+                    
+                    // Divider before Custom
+                    Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
+                    
+                    // Custom option
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isCustomMode = true }
+                            .padding(vertical = dimens.itemSpacingSmall),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Radio button
+                        Box(
+                            modifier = Modifier
+                                .size(dimens.iconSize)
+                                .clip(CircleShape)
+                                .background(if (isCustomMode) Primary else Muted),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isCustomMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dimens.iconSizeSmall / 2)
+                                        .clip(CircleShape)
+                                        .background(Card)
+                                )
+                            }
+                        }
+                        
+                        Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
+                        
+                        Text(
+                            text = AppStrings.custom,
+                            fontSize = dimens.bodySize,
+                            fontWeight = if (isCustomMode) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isCustomMode) Foreground else MutedForeground
+                        )
+                    }
+                    
+                    // Custom input field (only visible when custom mode)
+                    if (isCustomMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = dimens.iconContainerSize + dimens.iconTextSpacing, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            var isFocused by remember { mutableStateOf(false) }
+                            BasicTextField(
+                                value = customDays,
+                                onValueChange = { newValue ->
+                                    // Only allow digits, max 3 chars (365)
+                                    val filtered = newValue.filter { c -> c.isDigit() }.take(3)
+                                    customDays = filtered
+                                },
+                                modifier = Modifier
+                                    .width(80.dp)
+                                    .onFocusChanged { isFocused = it.isFocused },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = LocalTextStyle.current.copy(
+                                    fontSize = dimens.subtitleSize,
+                                    color = Foreground
+                                ),
+                                cursorBrush = SolidColor(Primary),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier
+                                            .border(
+                                                width = if (isFocused) 2.dp else 1.dp,
+                                                color = if (isFocused) Primary else Border,
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (customDays.isEmpty()) {
+                                            Text(
+                                                text = "1",
+                                                fontSize = dimens.subtitleSize,
+                                                color = MutedForeground
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                }
+                            )
+                            
+                            Text(
+                                text = AppStrings.daysUnit,
+                                fontSize = dimens.bodySize,
+                                color = MutedForeground
+                            )
+                            
+                            // Range hint
+                            Text(
+                                text = "(1 - 365)",
+                                fontSize = dimens.captionSize,
+                                color = MutedForeground
+                            )
                         }
                     }
                 }
                 
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
-                // Close button
+                // Close button - also applies custom values if in custom mode
                 Button(
-                    onClick = onDismiss,
+                    onClick = {
+                        if (isCustomMode) {
+                            val days = customDays.toIntOrNull() ?: MIN_CUSTOM_DAYS
+                            val clampedDays = days.coerceIn(MIN_CUSTOM_DAYS, MAX_CUSTOM_DAYS)
+                            onAgeSelected(clampedDays.toLong() * ONE_DAY_MS)
+                        }
+                        onDismiss()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dimens.buttonHeight),

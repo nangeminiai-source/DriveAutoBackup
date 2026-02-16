@@ -24,7 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.ui.components.CustomSwitch
 import com.nan.driveautobackup.ui.components.FileTypeFilterDialog
-import com.nan.driveautobackup.ui.components.SafetyCheckDialog
+
 import com.nan.driveautobackup.ui.theme.*
 
 @Composable
@@ -122,18 +122,7 @@ fun SettingsScreen(
         )
     }
     
-    // Safety Check
-    val safetyCheck by viewModel.safetyCheck.collectAsState()
-    var showSafetyCheckDialog by remember { mutableStateOf(false) }
-    
-    // Show safety check dialog if needed
-    if (showSafetyCheckDialog) {
-        SafetyCheckDialog(
-            isEnabled = safetyCheck,
-            onEnabledChange = { viewModel.setSafetyCheck(it) },
-            onDismiss = { showSafetyCheckDialog = false }
-        )
-    }
+
     
     // Language Selector - from ViewModel (persisted)
     val language by viewModel.language.collectAsState()
@@ -350,17 +339,6 @@ fun SettingsScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {
-                    SettingsNavRow(
-                        iconRes = R.drawable.ic_check_circle,
-                        iconBg = GreenLight,
-                        iconTint = GreenDark,
-                        title = AppStrings.safetyCheck,
-                        subtitle = AppStrings.safetyCheckDesc,
-                        value = if (safetyCheck) AppStrings.active else AppStrings.inactive,
-                        valueColor = if (safetyCheck) Primary else RedDark,
-                        onClick = { showSafetyCheckDialog = true }
-                    )
-                    Divider(modifier = Modifier.padding(horizontal = dimens.cardPadding), color = Border)
                     SettingsNavRow(
                         iconRes = R.drawable.ic_globe,
                         iconBg = BlueLight,

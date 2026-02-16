@@ -269,13 +269,18 @@ class SettingsRepository @Inject constructor(
     // Helper: Get display text for auto delete
     fun getAutoDeleteDisplayText(ageMillis: Long): String {
         val isEn = AppStrings.language == "en"
+        val oneDayMs = 24 * 60 * 60 * 1000L
         return when (ageMillis) {
             0L -> if (isEn) "Never" else "Jangan pernah"
-            1L -> if (isEn) "Immediately" else "Langsung hapus"
-            1 * 24 * 60 * 60 * 1000L -> if (isEn) "After 1 day" else "Setelah 1 hari"
-            7 * 24 * 60 * 60 * 1000L -> if (isEn) "After 7 days" else "Setelah 7 hari"
-            30 * 24 * 60 * 60 * 1000L -> if (isEn) "After 30 days" else "Setelah 30 hari"
-            else -> "Custom"
+            1L -> if (isEn) "Never" else "Jangan pernah" // Legacy: "Immediately" no longer supported
+            1 * oneDayMs -> if (isEn) "After 1 day" else "Setelah 1 hari"
+            7 * oneDayMs -> if (isEn) "After 7 days" else "Setelah 7 hari"
+            30 * oneDayMs -> if (isEn) "After 30 days" else "Setelah 30 hari"
+            else -> {
+                // Custom days
+                val days = ageMillis / oneDayMs
+                if (isEn) "After $days days" else "Setelah $days hari"
+            }
         }
     }
     
