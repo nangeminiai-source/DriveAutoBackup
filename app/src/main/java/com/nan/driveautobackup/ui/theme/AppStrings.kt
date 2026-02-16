@@ -552,27 +552,15 @@ object AppStrings {
     
     val faqQ3: String
         get() = if (language == "en") 
-            "What is Safety Check?"
-        else 
-            "Apa itu Safety Check?"
-    
-    val faqA3: String
-        get() = if (language == "en") 
-            "Safety Check is a security feature that verifies file size and MD5 checksum before deleting local files. This ensures your files are truly safely stored in Google Drive before being deleted from your device."
-        else 
-            "Safety Check adalah fitur keamanan yang memverifikasi ukuran file dan MD5 checksum sebelum menghapus file lokal. Ini memastikan file Anda benar-benar tersimpan dengan aman di Google Drive sebelum dihapus dari perangkat."
-    
-    val faqQ4: String
-        get() = if (language == "en") 
             "How does Auto Delete work?"
         else 
             "Bagaimana cara kerja Auto Delete?"
     
-    val faqA4: String
+    val faqA3: String
         get() = if (language == "en") 
-            "If enabled, local files will be automatically deleted after successfully uploading to Google Drive. You can choose to delete immediately or after a few days."
+            "If enabled, local files will be automatically deleted after successful upload to Google Drive. Deletion occurs at least 1 day after upload is complete, according to the duration you set.\n\nBefore deletion, the system verifies file size and data integrity (MD5) to ensure the file is safely stored in Google Drive. If verification fails, the local file will not be deleted."
         else 
-            "Jika diaktifkan, file lokal akan dihapus otomatis setelah berhasil di-upload ke Google Drive. Anda bisa memilih untuk menghapus langsung atau setelah beberapa hari."
+            "Jika diaktifkan, file lokal akan otomatis dihapus setelah berhasil di-upload ke Google Drive. Penghapusan dilakukan minimal 1 hari setelah upload selesai, sesuai durasi yang Anda atur.\n\nSebelum penghapusan, sistem memverifikasi ukuran dan integritas data (MD5) untuk memastikan file tersimpan dengan aman di Google Drive. Jika verifikasi gagal, file lokal tidak akan dihapus."
     
     val faqQ5: String
         get() = if (language == "en") 

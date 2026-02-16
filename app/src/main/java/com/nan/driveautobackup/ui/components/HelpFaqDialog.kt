@@ -43,10 +43,6 @@ fun HelpFaqDialog(
             answer = AppStrings.faqA3
         ),
         FaqItem(
-            question = AppStrings.faqQ4,
-            answer = AppStrings.faqA4
-        ),
-        FaqItem(
             question = AppStrings.faqQ5,
             answer = AppStrings.faqA5
         ),
