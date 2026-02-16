@@ -483,6 +483,10 @@ class BackupWorker @AssistedInject constructor(
                         ))
                         failed++
                     }
+                } catch (e: java.util.concurrent.CancellationException) {
+                    // CRITICAL: WorkManager is asking us to stop (e.g. constraints lost)
+                    // We must RETHROW this to stop immediately
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                     
