@@ -38,9 +38,9 @@ fun FileSizeFilterDialog(
     
     val presets = listOf(
         FileSizePreset(AppStrings.allSizes, 0L, 0L),
-        FileSizePreset(AppStrings.small + " (< 10 MB)", 0L, 10 * 1024 * 1024L),
-        FileSizePreset(AppStrings.medium + " (10 MB - 100 MB)", 10 * 1024 * 1024L, 100 * 1024 * 1024L),
-        FileSizePreset(AppStrings.large + " (> 100 MB)", 100 * 1024 * 1024L, 0L)
+        FileSizePreset(AppStrings.smallFilesOnly, 0L, 10 * 1024 * 1024L),
+        FileSizePreset(AppStrings.photosAndDocs, 0L, 25 * 1024 * 1024L),
+        FileSizePreset(AppStrings.noLargeVideos, 0L, 100 * 1024 * 1024L)
     )
     
     // Determine if current value is a preset
