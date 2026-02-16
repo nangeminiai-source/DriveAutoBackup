@@ -56,46 +56,6 @@ fun FoldersScreen(
     // Delete confirmation dialog state
     var folderToDelete by remember { mutableStateOf<BackupFolder?>(null) }
 
-    // ... (lines 52-181 skipped) ...
-
-                // Card 2: Total File
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(dimens.cardPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = AppStrings.totalFile,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        
-                        // Style matches "Folder Aktif" card: Bold Active / Normal Total
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = "$activeTotalFiles",
-                                fontSize = dimens.statNumberSize,
-                                fontWeight = FontWeight.Bold,
-                                color = Foreground
-                            )
-                            Text(
-                                text = " / $totalFiles",
-                                fontSize = dimens.bodySize,
-                                color = MutedForeground,
-                                modifier = Modifier.padding(bottom = 4.dp)
-                            )
-                        }
-                    }
-                }
-
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -244,12 +204,22 @@ fun FoldersScreen(
                             color = MutedForeground
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "$totalFiles",
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
-                        )
+                        
+                        // Style matches "Folder Aktif" card: Bold Active / Normal Total
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$activeTotalFiles",
+                                fontSize = dimens.statNumberSize,
+                                fontWeight = FontWeight.Bold,
+                                color = Foreground
+                            )
+                            Text(
+                                text = " / $totalFiles",
+                                fontSize = dimens.bodySize,
+                                color = MutedForeground,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
                     }
                 }
             }

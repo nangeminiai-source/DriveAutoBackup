@@ -799,22 +799,11 @@ object AppStrings {
         get() = if (language == "en")
             "• Use WiFi for large file backups\n• Check backup history regularly\n• Store important files in more than one place\n• Check connection before large uploads"
         else
-            "• Gunakan WiFi untuk backup file besar\n• Periksa riwayat backup secara berkala\n• Simpan file penting di lebih dari satu tempat\n• Cek koneksi internet sebelum upload besar" + "\n• Cek koneksi internet sebelum upload besar"
+            "• Gunakan WiFi untuk backup file besar\n• Periksa riwayat backup secara berkala\n• Simpan file penting di lebih dari satu tempat\n• Cek koneksi internet sebelum upload besar"
 
     // ============ ABOUT APP SCREEN ============
     val aboutAppTitle: String
         get() = if (language == "en") "About App" else "Tentang Aplikasi"
-
-// ... (skipping lines 808-1179) ...
-
-    val faqHelpQ4: String
-        get() = if (language == "en") "How does Auto Delete work?" else "Bagaimana cara kerja Auto Delete?"
-    
-    val faqHelpA4: String
-        get() = if (language == "en")
-            "If enabled, local files will be automatically deleted after successful upload to Google Drive. Deletion occurs at least 1 day after upload is complete. Before deletion, the system automatically verifies file size and MD5 to ensure safety."
-        else
-            "Jika diaktifkan, file lokal akan otomatis dihapus setelah berhasil di-upload ke Google Drive. Penghapusan dilakukan minimal 1 hari setelah upload selesai. Sebelum penghapusan, sistem otomatis memverifikasi ukuran dan MD5 untuk menjamin keamanan."
     
     val version: String
         get() = if (language == "en") "Version" else "Versi"
