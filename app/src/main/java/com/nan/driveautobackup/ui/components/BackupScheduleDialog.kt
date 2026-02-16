@@ -40,6 +40,9 @@ fun BackupScheduleDialog(
         IntervalOption(AppStrings.every24Hours(), 1440L)
     )
     
+    // Local state — only saved when user presses "Selesai"
+    var selectedInterval by remember { mutableStateOf(currentInterval) }
+    
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -74,11 +77,11 @@ fun BackupScheduleDialog(
                         .verticalScroll(rememberScrollState())
                 ) {
                     options.forEach { option ->
-                        val isSelected = currentInterval == option.minutes
+                        val isSelected = selectedInterval == option.minutes
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onIntervalSelected(option.minutes) }
+                                .clickable { selectedInterval = option.minutes }
                                 .padding(vertical = dimens.itemSpacingSmall),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -119,9 +122,12 @@ fun BackupScheduleDialog(
                 
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
-                // Close button
+                // Save button — only saves when explicitly pressed
                 Button(
-                    onClick = onDismiss,
+                    onClick = {
+                        onIntervalSelected(selectedInterval)
+                        onDismiss()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dimens.buttonHeight),

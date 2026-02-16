@@ -56,6 +56,7 @@ fun HistoryScreen(
     val recentLogs by dashboardViewModel.recentLogs.collectAsState()
     val autoDeleteAge by dashboardViewModel.autoDeleteAge.collectAsState()
     val autoDeleteEnabledAt by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
+    val autoDeleteApplyPrevious by dashboardViewModel.autoDeleteApplyPrevious.collectAsState()
     var selectedFilter by remember { mutableStateOf(AppStrings.all) }
     
     // Track which date groups are expanded
@@ -244,7 +245,8 @@ fun HistoryScreen(
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
                     },
                     autoDeleteAge = autoDeleteAge,
-                    autoDeleteEnabledAt = autoDeleteEnabledAt
+                    autoDeleteEnabledAt = autoDeleteEnabledAt,
+                    autoDeleteApplyPrevious = autoDeleteApplyPrevious
                 )
             }
         }
@@ -285,7 +287,8 @@ fun ExpandableDateCard(
     isExpanded: Boolean,
     onToggle: () -> Unit,
     autoDeleteAge: Long,
-    autoDeleteEnabledAt: Long = 0L
+    autoDeleteEnabledAt: Long = 0L,
+    autoDeleteApplyPrevious: Boolean = false
 ) {
     val dimens = AppDimens.get()
     
@@ -379,7 +382,7 @@ fun ExpandableDateCard(
                     // Log items
                     group.logs.forEachIndexed { index, log ->
                         val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge, autoDeleteEnabledAt = autoDeleteEnabledAt)
+                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge, autoDeleteEnabledAt = autoDeleteEnabledAt, autoDeleteApplyPrevious = autoDeleteApplyPrevious)
                     }
                 }
             }
@@ -389,17 +392,18 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long, autoDeleteEnabledAt: Long = 0L) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long, autoDeleteEnabledAt: Long = 0L, autoDeleteApplyPrevious: Boolean = false) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
     val isFailed = log.status == UploadStatus.FAILED
     
     // DEBUG: Auto Delete countdown logic
-    val autoDeleteDebugText = remember(log, autoDeleteAge, autoDeleteEnabledAt) {
+    val autoDeleteDebugText = remember(log, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious) {
         if (isSuccess && autoDeleteAge > 0 && log.driveFileId != null) {
             // Check if file was uploaded BEFORE auto-delete was activated
-            if (autoDeleteEnabledAt > 0L && log.timestamp < autoDeleteEnabledAt) {
+            // AND user did NOT check "apply to previous"
+            if (!autoDeleteApplyPrevious && autoDeleteEnabledAt > 0L && log.timestamp < autoDeleteEnabledAt) {
                 // File uploaded before activation — safe, won't be deleted
                 "Aman (sebelum auto-delete)"
             } else {

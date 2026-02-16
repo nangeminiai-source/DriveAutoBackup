@@ -25,14 +25,17 @@ fun FileTypeFilterDialog(
     documents: Boolean,
     audio: Boolean,
     others: Boolean,
-    onImagesChange: (Boolean) -> Unit,
-    onVideosChange: (Boolean) -> Unit,
-    onDocumentsChange: (Boolean) -> Unit,
-    onAudioChange: (Boolean) -> Unit,
-    onOthersChange: (Boolean) -> Unit,
+    onFilterChanged: (images: Boolean, videos: Boolean, documents: Boolean, audio: Boolean, others: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val dimens = AppDimens.get()
+    
+    // Local state — only saved when user presses "Selesai"
+    var localImages by remember { mutableStateOf(images) }
+    var localVideos by remember { mutableStateOf(videos) }
+    var localDocuments by remember { mutableStateOf(documents) }
+    var localAudio by remember { mutableStateOf(audio) }
+    var localOthers by remember { mutableStateOf(others) }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -73,8 +76,8 @@ fun FileTypeFilterDialog(
                         iconTint = BlueDark,
                         title = AppStrings.images,
                         subtitle = "jpg, png, gif, webp, heic",
-                        checked = images,
-                        onCheckedChange = onImagesChange,
+                        checked = localImages,
+                        onCheckedChange = { localImages = it },
                         dimens = dimens
                     )
                     
@@ -86,8 +89,8 @@ fun FileTypeFilterDialog(
                         iconTint = RedDark,
                         title = AppStrings.videos,
                         subtitle = "mp4, mov, avi, mkv, 3gp",
-                        checked = videos,
-                        onCheckedChange = onVideosChange,
+                        checked = localVideos,
+                        onCheckedChange = { localVideos = it },
                         dimens = dimens
                     )
                     
@@ -99,8 +102,8 @@ fun FileTypeFilterDialog(
                         iconTint = GreenDark,
                         title = AppStrings.documents,
                         subtitle = "pdf, doc, xls, ppt, txt",
-                        checked = documents,
-                        onCheckedChange = onDocumentsChange,
+                        checked = localDocuments,
+                        onCheckedChange = { localDocuments = it },
                         dimens = dimens
                     )
                     
@@ -112,8 +115,8 @@ fun FileTypeFilterDialog(
                         iconTint = PurpleDark,
                         title = AppStrings.audio,
                         subtitle = "mp3, m4a, wav, flac",
-                        checked = audio,
-                        onCheckedChange = onAudioChange,
+                        checked = localAudio,
+                        onCheckedChange = { localAudio = it },
                         dimens = dimens
                     )
                     
@@ -125,17 +128,20 @@ fun FileTypeFilterDialog(
                         iconTint = YellowDark,
                         title = AppStrings.othersFiles,
                         subtitle = AppStrings.othersFilesDesc,
-                        checked = others,
-                        onCheckedChange = onOthersChange,
+                        checked = localOthers,
+                        onCheckedChange = { localOthers = it },
                         dimens = dimens
                     )
                 }
                 
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
-                // Close button
+                // Save button — only saves when explicitly pressed
                 Button(
-                    onClick = onDismiss,
+                    onClick = {
+                        onFilterChanged(localImages, localVideos, localDocuments, localAudio, localOthers)
+                        onDismiss()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dimens.buttonHeight),

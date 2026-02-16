@@ -65,11 +65,13 @@ fun SettingsScreen(
             documents = filterDocuments,
             audio = filterAudio,
             others = filterOthers,
-            onImagesChange = { viewModel.setFilterImages(it) },
-            onVideosChange = { viewModel.setFilterVideos(it) },
-            onDocumentsChange = { viewModel.setFilterDocuments(it) },
-            onAudioChange = { viewModel.setFilterAudio(it) },
-            onOthersChange = { viewModel.setFilterOthers(it) },
+            onFilterChanged = { img, vid, doc, aud, oth ->
+                viewModel.setFilterImages(img)
+                viewModel.setFilterVideos(vid)
+                viewModel.setFilterDocuments(doc)
+                viewModel.setFilterAudio(aud)
+                viewModel.setFilterOthers(oth)
+            },
             onDismiss = { showFilterDialog = false }
         )
     }
@@ -115,8 +117,10 @@ fun SettingsScreen(
     
     // Show auto delete dialog if needed
     if (showAutoDeleteDialog) {
+        val autoDeleteApplyPrevious by viewModel.autoDeleteApplyPrevious.collectAsState()
         com.nan.driveautobackup.ui.components.AutoDeleteDialog(
             currentAge = autoDelete,
+            currentApplyPrevious = autoDeleteApplyPrevious,
             onAgeSelected = { age, applyToPrevious -> viewModel.setAutoDelete(age, applyToPrevious) },
             onDismiss = { showAutoDeleteDialog = false }
         )

@@ -99,6 +99,7 @@ class BackupWorker @AssistedInject constructor(
         // Auto Delete verification
         val autoDeleteAge = settingsRepository.getAutoDelete()
         val autoDeleteEnabledAt = settingsRepository.getAutoDeleteEnabledAt()
+        val autoDeleteApplyPrevious = settingsRepository.getAutoDeleteApplyPrevious()
         
         // Safety Check setting
         // Safety Check is ALWAYS enabled (hardened for SaaS - never risk data loss)
@@ -124,7 +125,7 @@ class BackupWorker @AssistedInject constructor(
                 val remoteFolderId = getOrCreateSubFolder(folder.name, rootFolderId) ?: continue
 
                 // ============ RECURSIVE BACKUP ============
-                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, autoDeleteAge, autoDeleteEnabledAt, safetyCheckEnabled)
+                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled)
                 
                 // Check for pause signal (network went down)
                 if (s == -1 && f == -1) {
@@ -157,6 +158,7 @@ class BackupWorker @AssistedInject constructor(
         baseFolderName: String,
         autoDeleteAge: Long,
         autoDeleteEnabledAt: Long,
+        autoDeleteApplyPrevious: Boolean,
         safetyCheckEnabled: Boolean
     ): Pair<Int, Int> {
         val fileList = docDir.listFiles()
@@ -178,7 +180,7 @@ class BackupWorker @AssistedInject constructor(
                 val subFolderId = getOrCreateSubFolder(itemName, remoteFolderId)
                 if (subFolderId != null) {
                     // Recursively process subfolder
-                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, safetyCheckEnabled)
+                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled)
                     success += s
                     failed += f
                 }
@@ -234,7 +236,7 @@ class BackupWorker @AssistedInject constructor(
                         if (existingLog != null && existingLog.fileSize == fileSize && existingLog.lastModified == lastModified) {
                             // Same file, not changed - SKIP
                             // Pass upload timestamp for time-based auto-delete
-                            checkAndAutoDelete(item, autoDeleteAge, autoDeleteEnabledAt, driveFile, fileSize, safetyCheckEnabled, existingLog.timestamp)
+                            checkAndAutoDelete(item, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, driveFile, fileSize, safetyCheckEnabled, existingLog.timestamp)
                             continue
                         } else if (existingLog == null) {
                             // In Drive but not in DB (e.g. reinstall) - sync to DB, skip upload
@@ -247,7 +249,7 @@ class BackupWorker @AssistedInject constructor(
                                 status = UploadStatus.SUCCESS,
                                 driveFileId = driveFile.id
                             ))
-                            checkAndAutoDelete(item, autoDeleteAge, autoDeleteEnabledAt, driveFile, fileSize, safetyCheckEnabled, System.currentTimeMillis())
+                            checkAndAutoDelete(item, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, driveFile, fileSize, safetyCheckEnabled, System.currentTimeMillis())
                             continue
                         }
                         // File changed locally - will UPDATE existing file (not create duplicate)
@@ -521,6 +523,7 @@ class BackupWorker @AssistedInject constructor(
         file: DocumentFile, 
         autoDeleteAge: Long,
         autoDeleteEnabledAt: Long,
+        autoDeleteApplyPrevious: Boolean,
         driveFileInfo: DriveService.DriveFileInfo?,
         localFileSize: Long,
         safetyCheckEnabled: Boolean,
@@ -532,10 +535,9 @@ class BackupWorker @AssistedInject constructor(
         // Minimum grace period is 1 day. Treat legacy 1L as disabled.
         if (autoDeleteAge == 1L) return
         
-        // Skip files uploaded BEFORE auto-delete was activated.
-        // This prevents retroactive deletion of old files when user first enables auto-delete.
-        // autoDeleteEnabledAt == 0L means "apply to all files" (user checked the checkbox).
-        if (autoDeleteEnabledAt > 0L && uploadTimestamp < autoDeleteEnabledAt) return
+        // Skip files uploaded BEFORE auto-delete was first activated,
+        // UNLESS user explicitly checked "apply to previous files".
+        if (!autoDeleteApplyPrevious && autoDeleteEnabledAt > 0L && uploadTimestamp < autoDeleteEnabledAt) return
         
         // Calculate age based on UPLOAD TIME, not file modification time.
         // This ensures "7 days" means "7 days after backup", not "7 days after file was created".

@@ -80,6 +80,10 @@ class DashboardViewModel @Inject constructor(
     val autoDeleteEnabledAt: StateFlow<Long> = settingsRepository.autoDeleteEnabledAtFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
+    // Whether auto-delete applies to files uploaded before activation
+    val autoDeleteApplyPrevious: StateFlow<Boolean> = settingsRepository.autoDeleteApplyPreviousFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    
     // Storage quota from Google Drive
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
     val storageQuota: StateFlow<DriveService.StorageQuota?> = _storageQuota.asStateFlow()

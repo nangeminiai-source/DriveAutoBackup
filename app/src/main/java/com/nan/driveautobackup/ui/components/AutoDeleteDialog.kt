@@ -35,6 +35,7 @@ private const val MAX_CUSTOM_DAYS = 365
 @Composable
 fun AutoDeleteDialog(
     currentAge: Long,
+    currentApplyPrevious: Boolean = false,
     onAgeSelected: (Long, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -65,7 +66,8 @@ fun AutoDeleteDialog(
     var selectedAge by remember { mutableStateOf(currentAge) }
     
     // Checkbox: apply to previously uploaded files
-    var applyToPrevious by remember { mutableStateOf(false) }
+    // Initialize directly from the saved boolean state
+    var applyToPrevious by remember { mutableStateOf(currentApplyPrevious) }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(

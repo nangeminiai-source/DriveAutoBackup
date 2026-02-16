@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -15,8 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,7 +24,7 @@ import com.nan.driveautobackup.ui.theme.*
 data class FileSizePreset(
     val label: String,
     val minBytes: Long,
-    val maxBytes: Long
+    val maxBytes: Long // 0 means unlimited
 )
 
 @Composable
@@ -39,23 +36,29 @@ fun FileSizeFilterDialog(
 ) {
     val dimens = AppDimens.get()
     
-    // Presets
     val presets = listOf(
         FileSizePreset(AppStrings.allSizes, 0L, 0L),
-        FileSizePreset(AppStrings.smallFilesOnly, 0L, 10 * 1024 * 1024L),
-        FileSizePreset(AppStrings.photosAndDocs, 0L, 25 * 1024 * 1024L),
-        FileSizePreset(AppStrings.noLargeVideos, 0L, 100 * 1024 * 1024L)
+        FileSizePreset(AppStrings.small + " (< 10 MB)", 0L, 10 * 1024 * 1024L),
+        FileSizePreset(AppStrings.medium + " (10 MB - 100 MB)", 10 * 1024 * 1024L, 100 * 1024 * 1024L),
+        FileSizePreset(AppStrings.large + " (> 100 MB)", 100 * 1024 * 1024L, 0L)
     )
     
-    // Determine which preset is currently selected
-    val currentPresetIndex = remember(currentMinSize, currentMaxSize) {
+    // Determine if current value is a preset
+    val initialPresetIndex = remember(currentMinSize, currentMaxSize) {
         presets.indexOfFirst { it.minBytes == currentMinSize && it.maxBytes == currentMaxSize }
     }
     
-    // State for custom mode
-    var isCustomMode by remember { mutableStateOf(currentPresetIndex == -1) }
-    var customMinMB by remember { mutableStateOf(if (currentMinSize > 0) (currentMinSize / 1024 / 1024).toString() else "") }
-    var customMaxMB by remember { mutableStateOf(if (currentMaxSize > 0) (currentMaxSize / 1024 / 1024).toString() else "") }
+    // Local state for the dialog
+    var isCustomMode by remember { mutableStateOf(initialPresetIndex == -1) }
+    var selectedPresetIndex by remember { mutableStateOf(initialPresetIndex) }
+    
+    // Local state for custom values
+    var customMinMB by remember { 
+        mutableStateOf(if (currentMinSize > 0) (currentMinSize / (1024 * 1024)).toString() else "") 
+    }
+    var customMaxMB by remember { 
+        mutableStateOf(if (currentMaxSize > 0) (currentMaxSize / (1024 * 1024)).toString() else "") 
+    }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -92,13 +95,13 @@ fun FileSizeFilterDialog(
                 ) {
                     // Preset options
                     presets.forEachIndexed { index, preset ->
-                        val isSelected = !isCustomMode && currentPresetIndex == index
+                        val isSelected = !isCustomMode && selectedPresetIndex == index
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { 
                                     isCustomMode = false
-                                    onSizeSelected(preset.minBytes, preset.maxBytes)
+                                    selectedPresetIndex = index
                                 }
                                 .padding(vertical = dimens.itemSpacingSmall),
                             verticalAlignment = Alignment.CenterVertically
@@ -131,15 +134,12 @@ fun FileSizeFilterDialog(
                             )
                         }
                         
-                        if (index < presets.lastIndex) {
-                            Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
-                        }
+                        Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
                     }
                     
-                    // Divider before Custom
-                    Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
-                    
                     // Custom option
+                    Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
+                    
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -147,7 +147,7 @@ fun FileSizeFilterDialog(
                             .padding(vertical = dimens.itemSpacingSmall),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Radio button
+                        // Radio button for Custom
                         Box(
                             modifier = Modifier
                                 .size(dimens.iconSize)
@@ -175,117 +175,87 @@ fun FileSizeFilterDialog(
                         )
                     }
                     
-                    // Custom input fields (only visible when custom mode)
+                    // Custom inputs (only visible/enabled when custom is selected)
                     if (isCustomMode) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = dimens.iconContainerSize + dimens.iconTextSpacing, top = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(start = dimens.iconContainerSize, top = 0.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Min input
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
+                            // Min Input
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .border(1.dp, Border, RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Card),
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(
-                                    text = "${AppStrings.minLabel}:",
-                                    fontSize = dimens.captionSize,
-                                    color = MutedForeground
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                
-                                var minFocused by remember { mutableStateOf(false) }
-                                BasicTextField(
+                                TextField(
                                     value = customMinMB,
-                                    onValueChange = { customMinMB = it.filter { c -> c.isDigit() }.take(5) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .onFocusChanged { minFocused = it.isFocused },
+                                    onValueChange = { if (it.all { char -> char.isDigit() }) customMinMB = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+                                    ),
+                                    placeholder = { 
+                                        Text("Min", fontSize = dimens.captionSize, color = MutedForeground) 
+                                    },
                                     singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     textStyle = LocalTextStyle.current.copy(
-                                        fontSize = dimens.subtitleSize,
+                                        fontSize = dimens.bodySize,
                                         color = Foreground
                                     ),
-                                    cursorBrush = SolidColor(Primary),
-                                    decorationBox = { innerTextField ->
-                                        Box(
-                                            modifier = Modifier
-                                                .border(
-                                                    width = if (minFocused) 2.dp else 1.dp,
-                                                    color = if (minFocused) Primary else Border,
-                                                    shape = RoundedCornerShape(6.dp)
-                                                )
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            contentAlignment = Alignment.CenterStart
-                                        ) {
-                                            if (customMinMB.isEmpty()) {
-                                                Text(
-                                                    text = "0",
-                                                    fontSize = dimens.subtitleSize,
-                                                    color = MutedForeground
-                                                )
-                                            }
-                                            innerTextField()
-                                        }
-                                    }
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                 )
                             }
                             
-                            // Max input
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                text = "-",
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                color = MutedForeground
+                            )
+                            
+                            // Max Input
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .border(1.dp, Border, RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Card),
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(
-                                    text = "${AppStrings.maxLabel}:",
-                                    fontSize = dimens.captionSize,
-                                    color = MutedForeground
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                
-                                var maxFocused by remember { mutableStateOf(false) }
-                                BasicTextField(
+                                TextField(
                                     value = customMaxMB,
-                                    onValueChange = { customMaxMB = it.filter { c -> c.isDigit() }.take(5) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .onFocusChanged { maxFocused = it.isFocused },
+                                    onValueChange = { if (it.all { char -> char.isDigit() }) customMaxMB = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+                                    ),
+                                    placeholder = { 
+                                        Text("Max", fontSize = dimens.captionSize, color = MutedForeground) 
+                                    },
                                     singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     textStyle = LocalTextStyle.current.copy(
-                                        fontSize = dimens.subtitleSize,
+                                        fontSize = dimens.bodySize,
                                         color = Foreground
                                     ),
-                                    cursorBrush = SolidColor(Primary),
-                                    decorationBox = { innerTextField ->
-                                        Box(
-                                            modifier = Modifier
-                                                .border(
-                                                    width = if (maxFocused) 2.dp else 1.dp,
-                                                    color = if (maxFocused) Primary else Border,
-                                                    shape = RoundedCornerShape(6.dp)
-                                                )
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            contentAlignment = Alignment.CenterStart
-                                        ) {
-                                            if (customMaxMB.isEmpty()) {
-                                                Text(
-                                                    text = "0",
-                                                    fontSize = dimens.subtitleSize,
-                                                    color = MutedForeground
-                                                )
-                                            }
-                                            innerTextField()
-                                        }
-                                    }
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                 )
                             }
                             
                             Text(
                                 text = "MB",
+                                modifier = Modifier.padding(start = 8.dp),
                                 fontSize = dimens.captionSize,
                                 color = MutedForeground
                             )
@@ -295,13 +265,16 @@ fun FileSizeFilterDialog(
                 
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
-                // Close button - also applies custom values if in custom mode
+                // Close button - applies selected values
                 Button(
                     onClick = {
                         if (isCustomMode) {
                             val minBytes = (customMinMB.toLongOrNull() ?: 0L) * 1024 * 1024
                             val maxBytes = (customMaxMB.toLongOrNull() ?: 0L) * 1024 * 1024
                             onSizeSelected(minBytes, maxBytes)
+                        } else if (selectedPresetIndex != -1) {
+                            val preset = presets[selectedPresetIndex]
+                            onSizeSelected(preset.minBytes, preset.maxBytes)
                         }
                         onDismiss()
                     },
