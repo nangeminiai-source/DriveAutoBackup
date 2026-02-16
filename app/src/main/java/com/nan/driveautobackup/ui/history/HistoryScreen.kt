@@ -395,7 +395,14 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
     // DEBUG: Auto Delete countdown logic
     val autoDeleteDebugText = remember(log, autoDeleteAge) {
         if (isSuccess && autoDeleteAge > 0 && log.driveFileId != null) {
-            val fileExists = java.io.File(log.filePath).exists()
+            val fileExists = try {
+                val uri = android.net.Uri.parse(log.filePath)
+                if (uri.scheme == "content") {
+                    androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.exists() == true
+                } else {
+                    java.io.File(log.filePath).exists()
+                }
+            } catch (e: Exception) { false }
             if (fileExists) {
                 // Calculate remaining time based on UPLOAD TIMESTAMP
                 val age = System.currentTimeMillis() - log.timestamp
