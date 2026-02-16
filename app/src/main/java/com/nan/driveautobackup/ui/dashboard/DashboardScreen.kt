@@ -203,13 +203,27 @@ fun DashboardContent(
 
                     Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
 
-                    // Progress Bar - segmented: Backup (green) + Lainnya (dark gray)
+                    // Progress Bar - segmented: Backup (green) + Otther (dark gray)
                     val driveUsage = storageQuota?.usage ?: 0L
-                    val backupProgress = if (driveUsage > 0 && usageProgress > 0f)
-                        (totalSize.toFloat() / driveUsage.toFloat()) * usageProgress else 0f
-                    // Minimum 3% width so segments stay visible on large storage accounts
+                    
+                    // 1. Min Bar Width (3%) - The "Container" for small usage
                     val minBarFraction = 0.03f
-                    val displayUsageProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                    val minBackupFraction = 0.01f
+                    
+                    // 2. Calculate Total Display Width (Boosted to 3% if needed)
+                    // If usage is 0.1%, we boost it to 3%.
+                    val displayTotalProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                    
+                    // 3. Calculate Backup Width PROPORTIONALLY inside the boosted container
+                    // If Backup is 50% of Usage, it should take 50% of the 3% container.
+                    // But we also enforce a 1% minimum for backup itself so it's never invisible.
+                    val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
+                    val calculatedBackupProgress = backupRatioOfUsage * displayTotalProgress
+                    
+                    // 4. Final Backup Display (Boosted to 1% min, but never exceed Total)
+                    val displayBackupProgress = if (totalSize > 0) {
+                        calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(displayTotalProgress)
+                    } else 0f
 
                     Box(
                         modifier = Modifier
@@ -219,19 +233,19 @@ fun DashboardContent(
                             .background(Muted)
                     ) {
                         // Layer 1: Total usage (Backup + Others) in dark gray
-                        if (usageProgress > 0f) {
+                        if (displayTotalProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(displayUsageProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayTotalProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(MutedForeground)
                             )
                         }
                         // Layer 2: Backup portion in green (overlaid on left)
-                        if (backupProgress > 0f) {
+                        if (displayBackupProgress > 0f) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(backupProgress.coerceIn(0f, 1f))
+                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .background(Primary)
                             )

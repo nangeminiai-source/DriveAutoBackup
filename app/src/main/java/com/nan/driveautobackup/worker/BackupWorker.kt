@@ -284,9 +284,9 @@ class BackupWorker @AssistedInject constructor(
                     val mimeType = item.type ?: "application/octet-stream"
                     
                     // ============ THRESHOLD-BASED UPLOAD ============
-                    // Large files (>50MB): Resumable chunked upload with streaming (no temp file)
-                    // Small files (≤50MB): Existing simple upload (unchanged, battle-tested)
-                    val LARGE_FILE_THRESHOLD = 50L * 1024 * 1024  // 50MB
+                    // Large files (>10MB): Resumable chunked upload with streaming (no temp file)
+                    // Small files (≤10MB): Existing simple upload (unchanged, battle-tested)
+                    val LARGE_FILE_THRESHOLD = 10L * 1024 * 1024  // 10MB
                     
                     val fileId: String? = if (fileSize > LARGE_FILE_THRESHOLD) {
                         // ============ LARGE FILE: RESUMABLE UPLOAD WITH SESSION PERSISTENCE ============
