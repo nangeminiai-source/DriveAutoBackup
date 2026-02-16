@@ -354,8 +354,8 @@ private fun AccountMainContent(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Progress bar - segmented: Backup (green) + Lainnya (dark gray)
-                    val driveUsage = storageQuota?.usage ?: 0L
+                    // Progress bar - segmented: Backup (green) + Otther (dark gray)
+                    // driveUsage is a parameter of this function, use it directly
                     
                     // 1. Min Bar Width (3%) - The "Container" for small usage
                     val minBarFraction = 0.03f
