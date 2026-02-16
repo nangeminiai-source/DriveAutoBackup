@@ -117,7 +117,7 @@ fun SettingsScreen(
     if (showAutoDeleteDialog) {
         com.nan.driveautobackup.ui.components.AutoDeleteDialog(
             currentAge = autoDelete,
-            onAgeSelected = { viewModel.setAutoDelete(it) },
+            onAgeSelected = { age, applyToPrevious -> viewModel.setAutoDelete(age, applyToPrevious) },
             onDismiss = { showAutoDeleteDialog = false }
         )
     }

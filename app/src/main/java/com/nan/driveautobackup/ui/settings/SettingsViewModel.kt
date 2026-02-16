@@ -122,8 +122,8 @@ class SettingsViewModel @Inject constructor(
     val autoDelete = settingsRepository.autoDeleteFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
-    fun setAutoDelete(ageMillis: Long) {
-        viewModelScope.launch { settingsRepository.setAutoDelete(ageMillis) }
+    fun setAutoDelete(ageMillis: Long, applyToPrevious: Boolean = false) {
+        viewModelScope.launch { settingsRepository.setAutoDelete(ageMillis, applyToPrevious) }
     }
     
     fun getAutoDeleteDisplayText(ageMillis: Long): String {

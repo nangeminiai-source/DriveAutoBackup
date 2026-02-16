@@ -41,6 +41,7 @@ class SettingsRepository @Inject constructor(
         private val BACKUP_INTERVAL_KEY = longPreferencesKey("backup_interval_minutes")
         // Auto Delete
         private val AUTO_DELETE_KEY = longPreferencesKey("auto_delete_age")
+        private val AUTO_DELETE_ENABLED_AT_KEY = longPreferencesKey("auto_delete_enabled_at")
         // Safety Check
         private val SAFETY_CHECK_KEY = booleanPreferencesKey("safety_check")
         // Last Job Run Time - tracks when BackupWorker last ran (for accurate next backup time)
@@ -260,11 +261,35 @@ class SettingsRepository @Inject constructor(
         prefs[AUTO_DELETE_KEY] ?: 0L // Default: 0 (Never)
     }
     
-    suspend fun setAutoDelete(ageMillis: Long) {
-        context.dataStore.edit { prefs -> prefs[AUTO_DELETE_KEY] = ageMillis }
+    val autoDeleteEnabledAtFlow: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[AUTO_DELETE_ENABLED_AT_KEY] ?: 0L
+    }
+    
+    suspend fun setAutoDelete(ageMillis: Long, applyToPrevious: Boolean = false) {
+        context.dataStore.edit { prefs ->
+            prefs[AUTO_DELETE_KEY] = ageMillis
+            if (ageMillis > 0L && ageMillis != 1L) {
+                // Enabling auto-delete
+                if (applyToPrevious) {
+                    // Apply to ALL files (including previously uploaded)
+                    prefs[AUTO_DELETE_ENABLED_AT_KEY] = 0L
+                } else {
+                    // Only apply to files uploaded AFTER activation
+                    // Only set if not already set (don't reset on duration change)
+                    if ((prefs[AUTO_DELETE_ENABLED_AT_KEY] ?: 0L) == 0L) {
+                        prefs[AUTO_DELETE_ENABLED_AT_KEY] = System.currentTimeMillis()
+                    }
+                }
+            } else {
+                // Disabling auto-delete — clear activation timestamp
+                prefs[AUTO_DELETE_ENABLED_AT_KEY] = 0L
+            }
+        }
     }
     
     suspend fun getAutoDelete(): Long = context.dataStore.data.first()[AUTO_DELETE_KEY] ?: 0L
+    
+    suspend fun getAutoDeleteEnabledAt(): Long = context.dataStore.data.first()[AUTO_DELETE_ENABLED_AT_KEY] ?: 0L
     
     // Helper: Get display text for auto delete
     fun getAutoDeleteDisplayText(ageMillis: Long): String {

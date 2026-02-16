@@ -55,6 +55,7 @@ fun HistoryScreen(
 ) {
     val recentLogs by dashboardViewModel.recentLogs.collectAsState()
     val autoDeleteAge by dashboardViewModel.autoDeleteAge.collectAsState()
+    val autoDeleteEnabledAt by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
     var selectedFilter by remember { mutableStateOf(AppStrings.all) }
     
     // Track which date groups are expanded
@@ -242,7 +243,8 @@ fun HistoryScreen(
                     onToggle = {
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
                     },
-                    autoDeleteAge = autoDeleteAge
+                    autoDeleteAge = autoDeleteAge,
+                    autoDeleteEnabledAt = autoDeleteEnabledAt
                 )
             }
         }
@@ -282,7 +284,8 @@ fun ExpandableDateCard(
     group: DateGroup,
     isExpanded: Boolean,
     onToggle: () -> Unit,
-    autoDeleteAge: Long
+    autoDeleteAge: Long,
+    autoDeleteEnabledAt: Long = 0L
 ) {
     val dimens = AppDimens.get()
     
@@ -376,7 +379,7 @@ fun ExpandableDateCard(
                     // Log items
                     group.logs.forEachIndexed { index, log ->
                         val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge)
+                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge, autoDeleteEnabledAt = autoDeleteEnabledAt)
                     }
                 }
             }
@@ -386,40 +389,46 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long, autoDeleteEnabledAt: Long = 0L) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
     val isFailed = log.status == UploadStatus.FAILED
     
     // DEBUG: Auto Delete countdown logic
-    val autoDeleteDebugText = remember(log, autoDeleteAge) {
+    val autoDeleteDebugText = remember(log, autoDeleteAge, autoDeleteEnabledAt) {
         if (isSuccess && autoDeleteAge > 0 && log.driveFileId != null) {
-            val fileExists = try {
-                val uri = android.net.Uri.parse(log.filePath)
-                if (uri.scheme == "content") {
-                    androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.exists() == true
-                } else {
-                    java.io.File(log.filePath).exists()
-                }
-            } catch (e: Exception) { false }
-            if (fileExists) {
-                // Calculate remaining time based on UPLOAD TIMESTAMP
-                val age = System.currentTimeMillis() - log.timestamp
-                val remaining = autoDeleteAge - age
-                if (remaining > 0) {
-                    val hours = remaining / (1000 * 60 * 60)
-                    if (hours > 24) {
-                        val days = hours / 24
-                        "Hapus dalam ${days} hari"
+            // Check if file was uploaded BEFORE auto-delete was activated
+            if (autoDeleteEnabledAt > 0L && log.timestamp < autoDeleteEnabledAt) {
+                // File uploaded before activation — safe, won't be deleted
+                "Aman (sebelum auto-delete)"
+            } else {
+                val fileExists = try {
+                    val uri = android.net.Uri.parse(log.filePath)
+                    if (uri.scheme == "content") {
+                        androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.exists() == true
                     } else {
-                        "Hapus dalam ${hours} jam"
+                        java.io.File(log.filePath).exists()
+                    }
+                } catch (e: Exception) { false }
+                if (fileExists) {
+                    // Calculate remaining time based on UPLOAD TIMESTAMP
+                    val age = System.currentTimeMillis() - log.timestamp
+                    val remaining = autoDeleteAge - age
+                    if (remaining > 0) {
+                        val hours = remaining / (1000 * 60 * 60)
+                        if (hours > 24) {
+                            val days = hours / 24
+                            "Hapus dalam ${days} hari"
+                        } else {
+                            "Hapus dalam ${hours} jam"
+                        }
+                    } else {
+                        "Akan segera dihapus"
                     }
                 } else {
-                    "Akan segera dihapus"
+                    null
                 }
-            } else {
-                null
             }
         } else {
             null
@@ -458,11 +467,12 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
                     
                     // Display Auto Delete Debug Info
                     if (autoDeleteDebugText != null) {
+                        val isProtected = autoDeleteDebugText.startsWith("Aman")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "•  $autoDeleteDebugText",
                             fontSize = dimens.subtitleSize,
-                            color = Destructive, // Red color
+                            color = if (isProtected) Primary else Destructive,
                             fontWeight = FontWeight.SemiBold
                         )
                     }

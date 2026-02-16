@@ -467,6 +467,24 @@ object AppStrings {
     val after30Days: String
         get() = if (language == "en") "After 30 days" else "Setelah 30 hari"
     
+    val autoDeleteApplyPrevious: String
+        get() = if (language == "en")
+            "Also apply to previously uploaded files"
+        else
+            "Terapkan juga ke file yang sudah di-upload sebelumnya"
+    
+    val autoDeleteApplyPreviousWarning: String
+        get() = if (language == "en")
+            "Old files that have passed the time limit will be deleted on the next backup"
+        else
+            "File lama yang sudah melewati batas waktu akan terhapus di backup berikutnya"
+    
+    val autoDeleteNewOnlyInfo: String
+        get() = if (language == "en")
+            "Auto Delete only applies to files uploaded after this feature is activated"
+        else
+            "Auto Delete hanya berlaku untuk file yang di-upload setelah fitur ini diaktifkan"
+    
     // ============ SAFETY CHECK DIALOG ============
     val safetyCheckDialogDesc: String
         get() = if (language == "en") 

@@ -35,7 +35,7 @@ private const val MAX_CUSTOM_DAYS = 365
 @Composable
 fun AutoDeleteDialog(
     currentAge: Long,
-    onAgeSelected: (Long) -> Unit,
+    onAgeSelected: (Long, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val dimens = AppDimens.get()
@@ -60,6 +60,12 @@ fun AutoDeleteDialog(
             } else ""
         ) 
     }
+    
+    // Track selected age locally
+    var selectedAge by remember { mutableStateOf(currentAge) }
+    
+    // Checkbox: apply to previously uploaded files
+    var applyToPrevious by remember { mutableStateOf(false) }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -96,13 +102,13 @@ fun AutoDeleteDialog(
                 ) {
                     // Preset options
                     presets.forEachIndexed { index, option ->
-                        val isSelected = !isCustomMode && currentAge == option.millis
+                        val isSelected = !isCustomMode && selectedAge == option.millis
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { 
                                     isCustomMode = false
-                                    onAgeSelected(option.millis) 
+                                    selectedAge = option.millis
                                 }
                                 .padding(vertical = dimens.itemSpacingSmall),
                             verticalAlignment = Alignment.CenterVertically
@@ -243,18 +249,76 @@ fun AutoDeleteDialog(
                             )
                         }
                     }
+                    
+                    // ============ APPLY TO PREVIOUS FILES CHECKBOX ============
+                    // Only show when a non-"Never" option is selected
+                    val isAutoDeleteActive = if (isCustomMode) true else selectedAge > 0L
+                    if (isAutoDeleteActive) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Divider(color = Border)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        // Info text
+                        Text(
+                            text = AppStrings.autoDeleteNewOnlyInfo,
+                            fontSize = dimens.captionSize,
+                            lineHeight = dimens.subtitleLineHeight,
+                            color = MutedForeground,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                        
+                        // Checkbox row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { applyToPrevious = !applyToPrevious }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = applyToPrevious,
+                                onCheckedChange = { applyToPrevious = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = Destructive,
+                                    uncheckedColor = MutedForeground
+                                ),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = AppStrings.autoDeleteApplyPrevious,
+                                fontSize = dimens.captionSize,
+                                color = if (applyToPrevious) Destructive else MutedForeground,
+                                fontWeight = if (applyToPrevious) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                        
+                        // Warning text when checked
+                        if (applyToPrevious) {
+                            Text(
+                                text = "⚠️ ${AppStrings.autoDeleteApplyPreviousWarning}",
+                                fontSize = dimens.captionSize,
+                                lineHeight = dimens.subtitleLineHeight,
+                                color = Destructive,
+                                modifier = Modifier.padding(start = 28.dp, top = 4.dp)
+                            )
+                        }
+                    }
                 }
                 
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
-                // Close button - also applies custom values if in custom mode
+                // Done button - applies selection
                 Button(
                     onClick = {
-                        if (isCustomMode) {
+                        val finalAge = if (isCustomMode) {
                             val days = customDays.toIntOrNull() ?: MIN_CUSTOM_DAYS
                             val clampedDays = days.coerceIn(MIN_CUSTOM_DAYS, MAX_CUSTOM_DAYS)
-                            onAgeSelected(clampedDays.toLong() * ONE_DAY_MS)
+                            clampedDays.toLong() * ONE_DAY_MS
+                        } else {
+                            selectedAge
                         }
+                        onAgeSelected(finalAge, applyToPrevious)
                         onDismiss()
                     },
                     modifier = Modifier
