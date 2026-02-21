@@ -1268,4 +1268,17 @@ object AppStrings {
             "The app is optimized for battery saving. Use the 'Only while charging' option if concerned about battery."
         else
             "Aplikasi dioptimalkan untuk hemat baterai. Gunakan opsi 'Hanya saat mengisi daya' jika khawatir tentang baterai."
+
+    // Auto Delete Warning
+    val applyPreviousWarningTitle: String
+        get() = if (language == "en") "Warning" else "Peringatan"
+
+    val applyPreviousWarningDesc: String
+        get() = if (language == "en")
+            "You are about to apply auto-delete to previously backed up files. Old files that exceed the selected duration will be permanently deleted from your device. Proceed?"
+        else
+            "Anda akan menghapus file lama yang sudah di-backup dari perangkat ini. Kehilangan data di perangkat lokal tidak bisa dikembalikan. Lanjutkan?"
+
+    val proceed: String
+        get() = if (language == "en") "Yes, Proceed" else "Ya, Lanjutkan"
 }

@@ -308,20 +308,74 @@ fun AutoDeleteDialog(
                     }
                 }
                 
+                // ============ CONFIRMATION DIALOG STATE ============
+                var showConfirmation by remember { mutableStateOf(false) }
+
+                fun saveSettings() {
+                    val finalAge = if (isCustomMode) {
+                        val days = customDays.toIntOrNull() ?: MIN_CUSTOM_DAYS
+                        val clampedDays = days.coerceIn(MIN_CUSTOM_DAYS, MAX_CUSTOM_DAYS)
+                        clampedDays.toLong() * ONE_DAY_MS
+                    } else {
+                        selectedAge
+                    }
+                    onAgeSelected(finalAge, applyToPrevious)
+                    onDismiss()
+                }
+
+                if (showConfirmation) {
+                    AlertDialog(
+                        onDismissRequest = { showConfirmation = false },
+                        containerColor = Card,
+                        shape = RoundedCornerShape(8.dp),
+                        title = {
+                            Text(
+                                text = AppStrings.applyPreviousWarningTitle,
+                                fontWeight = FontWeight.Bold,
+                                color = Foreground
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = AppStrings.applyPreviousWarningDesc,
+                                fontSize = dimens.bodySize,
+                                color = MutedForeground
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showConfirmation = false
+                                    saveSettings()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(AppStrings.proceed, color = Color.White)
+                            }
+                        },
+                        dismissButton = {
+                            OutlinedButton(
+                                onClick = { showConfirmation = false },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                            ) {
+                                Text(AppStrings.cancel)
+                            }
+                        }
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(dimens.sectionSpacing))
                 
                 // Done button - applies selection
                 Button(
                     onClick = {
-                        val finalAge = if (isCustomMode) {
-                            val days = customDays.toIntOrNull() ?: MIN_CUSTOM_DAYS
-                            val clampedDays = days.coerceIn(MIN_CUSTOM_DAYS, MAX_CUSTOM_DAYS)
-                            clampedDays.toLong() * ONE_DAY_MS
+                        if (applyToPrevious && isAutoDeleteActive) {
+                            showConfirmation = true
                         } else {
-                            selectedAge
+                            saveSettings()
                         }
-                        onAgeSelected(finalAge, applyToPrevious)
-                        onDismiss()
                     },
                     modifier = Modifier
                         .fillMaxWidth()
