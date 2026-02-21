@@ -366,6 +366,12 @@ object AppStrings {
         else 
             "Pilih rentang ukuran file yang di-backup"
     
+    val fileSizeMinMaxError: String
+        get() = if (language == "en")
+            "Minimum size must be less than maximum size"
+        else
+            "Ukuran minimum harus lebih kecil dari ukuran maksimum"
+    
     val fileSizeFilterSetting: String
         get() = if (language == "en") "File Size Filter" else "Filter Ukuran"
     

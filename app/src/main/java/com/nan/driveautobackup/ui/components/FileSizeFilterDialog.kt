@@ -59,6 +59,7 @@ fun FileSizeFilterDialog(
     var customMaxMB by remember { 
         mutableStateOf(if (currentMaxSize > 0) (currentMaxSize / (1024 * 1024)).toString() else "") 
     }
+    var sizeError by remember { mutableStateOf<String?>(null) }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -195,7 +196,12 @@ fun FileSizeFilterDialog(
                             ) {
                                 TextField(
                                     value = customMinMB,
-                                    onValueChange = { if (it.all { char -> char.isDigit() }) customMinMB = it },
+                                    onValueChange = { 
+                                        if (it.all { char -> char.isDigit() }) {
+                                            customMinMB = it
+                                            sizeError = null // clear error on edit
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = TextFieldDefaults.colors(
                                         focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -233,7 +239,12 @@ fun FileSizeFilterDialog(
                             ) {
                                 TextField(
                                     value = customMaxMB,
-                                    onValueChange = { if (it.all { char -> char.isDigit() }) customMaxMB = it },
+                                    onValueChange = { 
+                                        if (it.all { char -> char.isDigit() }) {
+                                            customMaxMB = it
+                                            sizeError = null // clear error on edit
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = TextFieldDefaults.colors(
                                         focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -260,6 +271,18 @@ fun FileSizeFilterDialog(
                                 color = MutedForeground
                             )
                         }
+                        
+                        // Error message when Min >= Max
+                        if (sizeError != null) {
+                            Text(
+                                text = sizeError!!,
+                                fontSize = dimens.captionSize,
+                                color = androidx.compose.ui.graphics.Color(0xFFE53935),
+                                modifier = androidx.compose.ui.Modifier.padding(
+                                    start = dimens.iconContainerSize, top = 4.dp
+                                )
+                            )
+                        }
                     }
                 }
                 
@@ -271,6 +294,11 @@ fun FileSizeFilterDialog(
                         if (isCustomMode) {
                             val minBytes = (customMinMB.toLongOrNull() ?: 0L) * 1024 * 1024
                             val maxBytes = (customMaxMB.toLongOrNull() ?: 0L) * 1024 * 1024
+                            // Validate: min must be less than max (if max is set)
+                            if (maxBytes > 0 && minBytes >= maxBytes) {
+                                sizeError = AppStrings.fileSizeMinMaxError
+                                return@Button
+                            }
                             onSizeSelected(minBytes, maxBytes)
                         } else if (selectedPresetIndex != -1) {
                             val preset = presets[selectedPresetIndex]
