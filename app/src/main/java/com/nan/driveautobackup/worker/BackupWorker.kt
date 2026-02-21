@@ -120,7 +120,9 @@ class BackupWorker @AssistedInject constructor(
                     logDao.insertLog(
                         UploadLog(
                             fileName = "Folder: ${folder.name}",
-                            folderId = folder.id,
+                            filePath = folder.uriString,
+                            folderName = folder.name,
+                            fileSize = 0L,
                             status = UploadStatus.FAILED,
                             timestamp = System.currentTimeMillis(),
                             errorMessage = "Izin penyimpanan dicabut (Permission Revoked)"
@@ -141,7 +143,8 @@ class BackupWorker @AssistedInject constructor(
         for (folder in enabledFolders) {
             try {
                 // Secondary check inside backup loop (in case it was disabled in the counting loop)
-                val refreshedFolder = folderRepository.getFolderById(folder.id)
+                val refreshedFolders = kotlinx.coroutines.flow.first(folderRepository.getAllFolders())
+                val refreshedFolder = refreshedFolders.find { it.uriString == folder.uriString }
                 if (refreshedFolder?.isEnabled != true) continue
                 
                 val uri = Uri.parse(folder.uriString)
@@ -307,7 +310,7 @@ class BackupWorker @AssistedInject constructor(
                     
                     // Check network BEFORE upload to avoid wasting time
                     if (!isNetworkAvailable()) {
-                        setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                        setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
                         // Return special signal to pause backup
                         return Pair(-1, -1) // Signal to retry later
                     }
@@ -441,7 +444,7 @@ class BackupWorker @AssistedInject constructor(
                             } catch (e: java.io.IOException) {
                                 // ============ NETWORK ERROR → PAUSE ============
                                 android.util.Log.d("BackupWorker", "Upload interrupted: ${e.message}")
-                                setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                                setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
                                 return Pair(-1, -1) // Pause — session is already saved in DB
                             }
                         } else null
@@ -488,11 +491,11 @@ class BackupWorker @AssistedInject constructor(
                         // This prevents data loss if the upload was corrupt or incomplete.
                         
                     } else {
-                        // Upload failed - check network immediately
-                        // Don't waste time on multiple retries if network is down
-                        if (!isNetworkAvailable()) {
-                            // Network is down - pause IMMEDIATELY
-                            setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                        // Upload failed - check network immediately with strict ping
+                        // Don't waste time on multiple retries if network is genuinely down or flaking
+                        if (!isInternetReachable()) {
+                            // Network is down or blinked - pause IMMEDIATELY
+                            setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
                             return Pair(-1, -1) // Signal to retry later
                         }
                         
@@ -516,10 +519,10 @@ class BackupWorker @AssistedInject constructor(
                 } catch (e: Exception) {
                     e.printStackTrace()
                     
-                    // Check if exception was caused by network going down
-                    if (!isNetworkAvailable()) {
-                        // Network is down - pause backup instead of counting as failed
-                        setForeground(createForegroundInfo("Backup dijeda - Menunggu koneksi"))
+                    // Check if exception was caused by network going down (strict ping)
+                    if (!isInternetReachable()) {
+                        // Network is down or blinked - pause backup instead of counting as failed
+                        setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
                         return Pair(-1, -1) // Signal to retry later
                     }
                     
@@ -1020,6 +1023,23 @@ class BackupWorker @AssistedInject constructor(
             @Suppress("DEPRECATION")
             val networkInfo = connectivityManager.activeNetworkInfo
             networkInfo != null && networkInfo.isConnected
+        }
+    }
+    
+    // Secondary strict network check for "blinks" by pinging Google directly
+    private fun isInternetReachable(): Boolean {
+        // If basic network connection is not even present, don't waste time pinging
+        if (!isNetworkAvailable()) return false
+        
+        return try {
+            val url = java.net.URL("https://www.googleapis.com")
+            val connection = url.openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 2000
+            connection.readTimeout = 2000
+            connection.requestMethod = "HEAD"
+            connection.responseCode in 200..399
+        } catch (e: Exception) {
+            false
         }
     }
     

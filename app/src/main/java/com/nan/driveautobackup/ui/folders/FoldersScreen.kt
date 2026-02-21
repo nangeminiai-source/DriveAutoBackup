@@ -497,8 +497,8 @@ fun FolderCard(
 fun FoldersContent(viewModel: FoldersViewModel = hiltViewModel()) = FoldersScreen(modifier = Modifier, viewModel = viewModel)
 
 @Composable
-fun PremiumFolderItem(folder: BackupFolder, onToggle: () -> Unit, onRefresh: () -> Unit = {}, onDelete: () -> Unit) =
-    FolderCard(folder, onToggle, onRefresh, onDelete)
+fun PremiumFolderItem(folder: BackupFolder, isValid: Boolean, onToggle: () -> Unit, onRefresh: () -> Unit = {}, onDelete: () -> Unit) =
+    FolderCard(folder, isValid, onToggle, onRefresh, onDelete)
 
 private fun formatSize(size: Long): String {
     val kb = size / 1024.0
