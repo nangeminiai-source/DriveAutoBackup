@@ -468,6 +468,12 @@ class DriveService @Inject constructor(
                 response.disconnect()
                 android.util.Log.d("DriveService", "initResumableSession: got sessionUri=$sessionUri")
                 return@withContext sessionUri
+            } else if (response.statusCode >= 500 || response.statusCode == 429) {
+                // 5xx = Server Error (Blink/Proxy Issue), 429 = Rate Limit. These are TEMPORARY.
+                val status = response.statusCode
+                android.util.Log.e("DriveService", "initResumableSession: temporary server error=$status")
+                response.disconnect()
+                throw java.io.IOException("Google server temporary error: $status")
             } else {
                 android.util.Log.e("DriveService", "initResumableSession: unexpected status=${response.statusCode}")
                 response.disconnect()
@@ -607,6 +613,9 @@ class DriveService @Inject constructor(
                     val driveFile = jsonFactory.createJsonParser(responseBody)
                         .parseAndClose(com.google.api.services.drive.model.File::class.java)
                     return@withContext driveFile.id
+                } else if (uploadStatusCode >= 500 || uploadStatusCode == 429) {
+                    uploadResponse.disconnect()
+                    throw java.io.IOException("Google server temporary error: $uploadStatusCode")
                 } else {
                     // Unexpected error
                     uploadResponse.disconnect()

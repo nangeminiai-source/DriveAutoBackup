@@ -19,6 +19,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.nan.driveautobackup.ui.theme.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 
 // Preset options for file size filter
 data class FileSizePreset(
@@ -185,41 +188,49 @@ fun FileSizeFilterDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Min Input
-                            Box(
+                            var isMinFocused by remember { mutableStateOf(false) }
+                            BasicTextField(
+                                value = customMinMB,
+                                onValueChange = { 
+                                    if (it.all { char -> char.isDigit() }) {
+                                        customMinMB = it
+                                        sizeError = null // clear error on edit
+                                    }
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(40.dp)
-                                    .border(1.dp, Border, RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Card),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                TextField(
-                                    value = customMinMB,
-                                    onValueChange = { 
-                                        if (it.all { char -> char.isDigit() }) {
-                                            customMinMB = it
-                                            sizeError = null // clear error on edit
+                                    .onFocusChanged { isMinFocused = it.isFocused },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = LocalTextStyle.current.copy(
+                                    fontSize = dimens.bodySize,
+                                    color = Foreground
+                                ),
+                                cursorBrush = SolidColor(Primary),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier
+                                            .height(40.dp)
+                                            .border(
+                                                width = if (isMinFocused) 2.dp else 1.dp,
+                                                color = if (isMinFocused) Primary else Border,
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .background(Card, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (customMinMB.isEmpty()) {
+                                            Text(
+                                                text = "Min",
+                                                fontSize = dimens.captionSize,
+                                                color = MutedForeground
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                                    ),
-                                    placeholder = { 
-                                        Text("Min", fontSize = dimens.captionSize, color = MutedForeground) 
-                                    },
-                                    singleLine = true,
-                                    textStyle = LocalTextStyle.current.copy(
-                                        fontSize = dimens.bodySize,
-                                        color = Foreground
-                                    ),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                            }
+                                        innerTextField()
+                                    }
+                                }
+                            )
                             
                             Text(
                                 text = "-",
@@ -228,41 +239,49 @@ fun FileSizeFilterDialog(
                             )
                             
                             // Max Input
-                            Box(
+                            var isMaxFocused by remember { mutableStateOf(false) }
+                            BasicTextField(
+                                value = customMaxMB,
+                                onValueChange = { 
+                                    if (it.all { char -> char.isDigit() }) {
+                                        customMaxMB = it
+                                        sizeError = null // clear error on edit
+                                    }
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(40.dp)
-                                    .border(1.dp, Border, RoundedCornerShape(8.dp))
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Card),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                TextField(
-                                    value = customMaxMB,
-                                    onValueChange = { 
-                                        if (it.all { char -> char.isDigit() }) {
-                                            customMaxMB = it
-                                            sizeError = null // clear error on edit
+                                    .onFocusChanged { isMaxFocused = it.isFocused },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = LocalTextStyle.current.copy(
+                                    fontSize = dimens.bodySize,
+                                    color = Foreground
+                                ),
+                                cursorBrush = SolidColor(Primary),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier
+                                            .height(40.dp)
+                                            .border(
+                                                width = if (isMaxFocused) 2.dp else 1.dp,
+                                                color = if (isMaxFocused) Primary else Border,
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .background(Card, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (customMaxMB.isEmpty()) {
+                                            Text(
+                                                text = "Max",
+                                                fontSize = dimens.captionSize,
+                                                color = MutedForeground
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = TextFieldDefaults.colors(
-                                        focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                                    ),
-                                    placeholder = { 
-                                        Text("Max", fontSize = dimens.captionSize, color = MutedForeground) 
-                                    },
-                                    singleLine = true,
-                                    textStyle = LocalTextStyle.current.copy(
-                                        fontSize = dimens.bodySize,
-                                        color = Foreground
-                                    ),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-                            }
+                                        innerTextField()
+                                    }
+                                }
+                            )
                             
                             Text(
                                 text = "MB",

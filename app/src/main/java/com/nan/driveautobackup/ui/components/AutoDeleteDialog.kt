@@ -258,7 +258,7 @@ fun AutoDeleteDialog(
                     if (isAutoDeleteActive) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Divider(color = Border)
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         
                         // Info text
                         Text(
@@ -266,7 +266,7 @@ fun AutoDeleteDialog(
                             fontSize = dimens.captionSize,
                             lineHeight = dimens.subtitleLineHeight,
                             color = MutedForeground,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 12.dp)
                         )
                         
                         // Checkbox row
@@ -290,6 +290,7 @@ fun AutoDeleteDialog(
                             Text(
                                 text = AppStrings.autoDeleteApplyPrevious,
                                 fontSize = dimens.captionSize,
+                                lineHeight = dimens.subtitleLineHeight,
                                 color = if (applyToPrevious) Destructive else MutedForeground,
                                 fontWeight = if (applyToPrevious) FontWeight.SemiBold else FontWeight.Normal
                             )
