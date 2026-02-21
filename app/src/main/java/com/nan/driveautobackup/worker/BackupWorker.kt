@@ -96,6 +96,10 @@ class BackupWorker @AssistedInject constructor(
         var successCount = 0
         var failCount = 0
         
+        // Prune upload logs older than 90 days to prevent unbounded DB growth
+        val ninetyDaysAgo = System.currentTimeMillis() - (90L * 24 * 60 * 60 * 1000)
+        logDao.pruneOldLogs(ninetyDaysAgo)
+        
         // Auto Delete verification
         val autoDeleteAge = settingsRepository.getAutoDelete()
         val autoDeleteEnabledAt = settingsRepository.getAutoDeleteEnabledAt()

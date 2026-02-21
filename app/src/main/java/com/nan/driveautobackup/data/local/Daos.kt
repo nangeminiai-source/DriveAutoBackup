@@ -51,6 +51,10 @@ interface UploadLogDao {
     
     @Query("DELETE FROM upload_logs")
     suspend fun deleteAllLogs()
+    
+    // Prune logs older than the given timestamp (to prevent unbounded DB growth)
+    @Query("DELETE FROM upload_logs WHERE timestamp < :cutoffTimestamp")
+    suspend fun pruneOldLogs(cutoffTimestamp: Long)
 }
 
 /**
