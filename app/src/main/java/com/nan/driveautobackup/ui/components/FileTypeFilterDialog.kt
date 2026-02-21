@@ -75,7 +75,7 @@ fun FileTypeFilterDialog(
                         iconBg = BlueLight,
                         iconTint = BlueDark,
                         title = AppStrings.images,
-                        subtitle = "jpg, png, gif, webp, heic",
+                        subtitle = "jpg, png, gif, webp, bmp, heic, heif",
                         checked = localImages,
                         onCheckedChange = { localImages = it },
                         dimens = dimens
@@ -88,7 +88,7 @@ fun FileTypeFilterDialog(
                         iconBg = RedLight,
                         iconTint = RedDark,
                         title = AppStrings.videos,
-                        subtitle = "mp4, mov, avi, mkv, 3gp",
+                        subtitle = "mp4, mov, avi, mkv, 3gp, webm, wmv",
                         checked = localVideos,
                         onCheckedChange = { localVideos = it },
                         dimens = dimens
@@ -114,7 +114,7 @@ fun FileTypeFilterDialog(
                         iconBg = PurpleLight,
                         iconTint = PurpleDark,
                         title = AppStrings.audio,
-                        subtitle = "mp3, m4a, wav, flac",
+                        subtitle = "mp3, m4a, wav, aac, ogg, flac, wma",
                         checked = localAudio,
                         onCheckedChange = { localAudio = it },
                         dimens = dimens

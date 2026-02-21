@@ -194,6 +194,15 @@ class BackupWorker @AssistedInject constructor(
         var success = 0
         var failed = 0
         
+        // Read filter settings ONCE before the loop (not per-file) for efficiency
+        val filterImages = settingsRepository.getFilterImages()
+        val filterVideos = settingsRepository.getFilterVideos()
+        val filterDocuments = settingsRepository.getFilterDocuments()
+        val filterAudio = settingsRepository.getFilterAudio()
+        val filterOthers = settingsRepository.getFilterOthers()
+        val minFileSize = settingsRepository.getMinFileSize()
+        val maxFileSize = settingsRepository.getMaxFileSize()
+        
         // Cache for Drive files in this folder (lazy loaded)
         var driveFilesCache: Map<String, DriveService.DriveFileInfo>? = null
         
@@ -222,20 +231,18 @@ class BackupWorker @AssistedInject constructor(
                     val fileSize = item.length()
                     val lastModified = item.lastModified()
                     
-                    // Check file type filter
+                    // Check file type filter (settings already read before loop)
                     val extension = fileName.substringAfterLast(".", "").lowercase()
-                    if (!isExtensionAllowed(extension)) {
+                    if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) {
                         continue // Skip this file type
                     }
                     
-                    // Check minimum file size
-                    val minFileSize = settingsRepository.getMinFileSize()
+                    // Check minimum file size (setting already read before loop)
                     if (minFileSize > 0 && fileSize < minFileSize) {
                         continue // Skip file below minimum size
                     }
                     
-                    // Check maximum file size
-                    val maxFileSize = settingsRepository.getMaxFileSize()
+                    // Check maximum file size (setting already read before loop)
                     if (maxFileSize > 0 && fileSize > maxFileSize) {
                         continue // Skip file above maximum size
                     }
@@ -1067,28 +1074,26 @@ class BackupWorker @AssistedInject constructor(
         return batteryManager.isCharging
     }
     
-    private suspend fun isExtensionAllowed(extension: String): Boolean {
+    private fun isExtensionAllowed(
+        extension: String,
+        filterImages: Boolean,
+        filterVideos: Boolean,
+        filterDocuments: Boolean,
+        filterAudio: Boolean,
+        filterOthers: Boolean
+    ): Boolean {
         // Extension categories
         val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
         val videoExtensions = setOf("mp4", "mov", "avi", "mkv", "3gp", "webm", "flv", "wmv")
         val documentExtensions = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt")
         val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "ogg", "flac", "wma")
         
-        val ext = extension.lowercase()
-        
-        // Get filter settings
-        val filterImages = settingsRepository.getFilterImages()
-        val filterVideos = settingsRepository.getFilterVideos()
-        val filterDocuments = settingsRepository.getFilterDocuments()
-        val filterAudio = settingsRepository.getFilterAudio()
-        val filterOthers = settingsRepository.getFilterOthers()
-        
         return when {
-            ext in imageExtensions -> filterImages
-            ext in videoExtensions -> filterVideos
-            ext in documentExtensions -> filterDocuments
-            ext in audioExtensions -> filterAudio
-            else -> filterOthers // All other file types
+            extension in imageExtensions    -> filterImages
+            extension in videoExtensions    -> filterVideos
+            extension in documentExtensions -> filterDocuments
+            extension in audioExtensions    -> filterAudio
+            else                            -> filterOthers // All other file types
         }
     }
     
