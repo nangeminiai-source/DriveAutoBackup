@@ -664,6 +664,18 @@ object AppStrings {
         else 
             "Aplikasi dioptimalkan untuk hemat baterai. Gunakan opsi 'Hanya saat mengisi daya' jika khawatir tentang baterai."
     
+    val faqQ12: String
+        get() = if (language == "en")
+            "Why are there duplicate files in my Drive after renaming?"
+        else
+            "Kenapa ada file duplikat di Drive saya setelah rename?"
+
+    val faqA12: String
+        get() = if (language == "en")
+            "If you rename a file on your phone, the app will treat it as a new file and upload it again. The old file with the previous name will remain in Drive and is not deleted automatically. You can delete it manually from Google Drive."
+        else
+            "Jika kamu mengganti nama file di HP, aplikasi akan menganggapnya sebagai file baru dan menguploadnya kembali. File lama dengan nama sebelumnya tetap tersimpan di Drive dan tidak dihapus otomatis. Kamu bisa menghapusnya secara manual dari Drive."
+    
     // ============ SECURITY PRIVACY SCREEN ============
     val securityPrivacyTitle: String
         get() = if (language == "en") "Security & Privacy" else "Keamanan & Privasi"
