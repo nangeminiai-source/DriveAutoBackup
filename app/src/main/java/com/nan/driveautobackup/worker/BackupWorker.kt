@@ -26,9 +26,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.nan.driveautobackup.R
+import kotlinx.coroutines.flow.first
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Calendar
 
@@ -143,7 +144,7 @@ class BackupWorker @AssistedInject constructor(
         for (folder in enabledFolders) {
             try {
                 // Secondary check inside backup loop (in case it was disabled in the counting loop)
-                val refreshedFolders = kotlinx.coroutines.flow.first(folderRepository.getAllFolders())
+                val refreshedFolders = folderRepository.getAllFolders().first()
                 val refreshedFolder = refreshedFolders.find { it.uriString == folder.uriString }
                 if (refreshedFolder?.isEnabled != true) continue
                 
