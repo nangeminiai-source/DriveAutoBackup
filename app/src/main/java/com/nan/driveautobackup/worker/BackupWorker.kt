@@ -26,9 +26,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.nan.driveautobackup.R
-import kotlinx.coroutines.flow.first
 import java.io.File
-import java.io.FileInputStream
+import java.io.InputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Calendar
