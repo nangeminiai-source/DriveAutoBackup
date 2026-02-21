@@ -1337,8 +1337,8 @@ object AppStrings {
         else "Melanjutkan $fileName ($uploaded/$total)"
 
     fun notifProgressCounter(current: Int, total: Int): String =
-        if (language == "en") "Checking $current of $total files"
-        else "Memeriksa $current dari $total file"
+        if (language == "en") "Processing $current files..."
+        else "Memproses $current file..."
 
     val notifCompleteTitle: String
         get() = if (language == "en") "Backup Complete" else "Backup Selesai"
