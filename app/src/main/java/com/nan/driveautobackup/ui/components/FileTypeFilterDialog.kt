@@ -81,7 +81,7 @@ fun FileTypeFilterDialog(
                         dimens = dimens
                     )
                     
-                    Divider(color = Border, modifier = Modifier.padding(vertical = dimens.itemSpacingSmall))
+                    Divider(color = Border)
                     
                     FilterOptionRow(
                         icon = R.drawable.ic_video,
@@ -94,7 +94,7 @@ fun FileTypeFilterDialog(
                         dimens = dimens
                     )
                     
-                    Divider(color = Border, modifier = Modifier.padding(vertical = dimens.itemSpacingSmall))
+                    Divider(color = Border)
                     
                     FilterOptionRow(
                         icon = R.drawable.ic_document,
@@ -107,7 +107,7 @@ fun FileTypeFilterDialog(
                         dimens = dimens
                     )
                     
-                    Divider(color = Border, modifier = Modifier.padding(vertical = dimens.itemSpacingSmall))
+                    Divider(color = Border)
                     
                     FilterOptionRow(
                         icon = R.drawable.ic_loading,
@@ -120,7 +120,7 @@ fun FileTypeFilterDialog(
                         dimens = dimens
                     )
                     
-                    Divider(color = Border, modifier = Modifier.padding(vertical = dimens.itemSpacingSmall))
+                    Divider(color = Border)
                     
                     FilterOptionRow(
                         icon = R.drawable.ic_folder,
