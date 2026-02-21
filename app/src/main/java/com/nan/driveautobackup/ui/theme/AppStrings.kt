@@ -783,6 +783,13 @@ object AppStrings {
     val progressNotifDesc: String
         get() = if (language == "en") "Status of running backup" else "Status backup yang sedang berjalan"
     
+    val customDaysInputError: String
+        get() = if (language == "en") "Input must be between 1 and 365 days" else "Input harus antara 1 dan 365 hari"
+    
+    // Permission Revocation Warning
+    val permissionRevokedWarning: String
+        get() = if (language == "en") "Storage permission revoked. Please delete and re-add this folder." else "Izin penyimpanan dicabut. Silakan hapus dan tambahkan ulang folder ini."
+    
     val autoDeleteNotif: String
         get() = "Auto Delete"
     val autoDeleteNotifDesc: String

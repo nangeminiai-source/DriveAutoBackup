@@ -22,12 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.ui.components.CustomSwitch
@@ -53,6 +56,22 @@ fun FoldersScreen(
         folders.filter { it.isEnabled }.sumOf { it.totalFiles.coerceAtLeast(0) } 
     }
     
+    val validUris by viewModel.validUris.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Refresh permissions when screen is visible
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions(context.contentResolver)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     // Delete confirmation dialog state
     var folderToDelete by remember { mutableStateOf<BackupFolder?>(null) }
 
@@ -259,8 +278,10 @@ fun FoldersScreen(
 
         // ============ FOLDER LIST ============
         items(folders, key = { it.uriString }) { folder ->
+            val isValid = validUris.contains(folder.uriString)
             FolderCard(
                 folder = folder,
+                isValid = isValid,
                 onToggle = { viewModel.toggleFolder(folder) },
                 onRefresh = { viewModel.refreshFolder(folder) },
                 onDelete = { folderToDelete = folder }  // Show confirmation instead of direct delete
@@ -300,6 +321,7 @@ fun FoldersScreen(
 @Composable
 fun FolderCard(
     folder: BackupFolder,
+    isValid: Boolean,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
     onDelete: () -> Unit
@@ -387,12 +409,31 @@ fun FolderCard(
                 }
                 // Toggle
                 CustomSwitch(
-                    checked = folder.isEnabled,
-                    onCheckedChange = { onToggle() }
+                    checked = if (isValid) folder.isEnabled else false,
+                    onCheckedChange = { if (isValid) onToggle() }
                 )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            // Permission Warning Message
+            if (!isValid) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Destructive.copy(alpha = 0.1f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "⚠️ " + AppStrings.permissionRevokedWarning,
+                        color = Destructive,
+                        fontSize = dimens.captionSize,
+                        lineHeight = 16.sp
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             // Stats row
             Row(

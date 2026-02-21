@@ -8,7 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.data.repository.FolderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -21,6 +24,14 @@ class FoldersViewModel @Inject constructor(
 
     val folders = folderRepository.getAllFolders()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _validUris = MutableStateFlow<Set<String>>(emptySet())
+    val validUris: StateFlow<Set<String>> = _validUris.asStateFlow()
+
+    fun refreshPermissions(contentResolver: ContentResolver) {
+        val uris = contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
+        _validUris.value = uris
+    }
 
     fun addFolder(uri: Uri, contentResolver: ContentResolver) {
         // Persist permission

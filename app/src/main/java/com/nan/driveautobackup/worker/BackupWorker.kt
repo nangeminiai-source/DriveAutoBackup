@@ -108,8 +108,30 @@ class BackupWorker @AssistedInject constructor(
         // Count total files to upload for progress bar
         totalFilesToUpload = 0
         currentFileIndex = 0
+        
+        // Fetch valid persisted URIs once before loop
+        val persistedUris = applicationContext.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
+        
         for (folder in enabledFolders) {
             try {
+                // Pre-check SAF permission
+                if (!persistedUris.contains(folder.uriString)) {
+                    // Log failure due to revoked permission
+                    logDao.insertLog(
+                        UploadLog(
+                            fileName = "Folder: ${folder.name}",
+                            folderId = folder.id,
+                            status = UploadStatus.FAILED,
+                            timestamp = System.currentTimeMillis(),
+                            errorMessage = "Izin penyimpanan dicabut (Permission Revoked)"
+                        )
+                    )
+                    // Auto-disable folder to prevent repeated failures
+                    folderRepository.addFolder(folder.copy(isEnabled = false))
+                    failCount++
+                    continue
+                }
+
                 val uri = Uri.parse(folder.uriString)
                 val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
                 totalFilesToUpload += countFilesRecursive(docDir)
@@ -118,6 +140,10 @@ class BackupWorker @AssistedInject constructor(
 
         for (folder in enabledFolders) {
             try {
+                // Secondary check inside backup loop (in case it was disabled in the counting loop)
+                val refreshedFolder = folderRepository.getFolderById(folder.id)
+                if (refreshedFolder?.isEnabled != true) continue
+                
                 val uri = Uri.parse(folder.uriString)
                 val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
                 
