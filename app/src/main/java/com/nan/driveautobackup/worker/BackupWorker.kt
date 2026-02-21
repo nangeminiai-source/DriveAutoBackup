@@ -596,7 +596,11 @@ class BackupWorker @AssistedInject constructor(
                 // Verify MD5 (if available from Drive)
                 if (driveFileInfo.md5Checksum != null) {
                     val localMd5 = calculateMd5(file)
-                    if (localMd5 != null && localMd5 != driveFileInfo.md5Checksum) {
+                    if (localMd5 == null) {
+                        // Could not compute local MD5 (file busy, SAF error) - DO NOT DELETE (fail-safe)
+                        return
+                    }
+                    if (localMd5 != driveFileInfo.md5Checksum) {
                         // MD5 mismatch - DO NOT DELETE
                         return
                     }
