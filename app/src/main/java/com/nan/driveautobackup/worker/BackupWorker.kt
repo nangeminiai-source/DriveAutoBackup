@@ -446,6 +446,11 @@ class BackupWorker @AssistedInject constructor(
                                 android.util.Log.d("BackupWorker", "Upload interrupted: ${e.message}")
                                 setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
                                 return Pair(-1, -1) // Pause — session is already saved in DB
+                            } finally {
+                                // ALWAYS close inputStream — prevents file descriptor leak
+                                // (DriveService.resumeUpload already closes it on success paths,
+                                //  but if session expired and freshStream fails to open, it would leak)
+                                try { inputStream.close() } catch (_: Exception) { }
                             }
                         } else null
                     } else {
