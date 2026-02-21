@@ -55,8 +55,15 @@ class BackupWorker @AssistedInject constructor(
             .getLastSignedInAccount(applicationContext)
         if (account == null) return Result.success()
         
+        // ============ SYNC LANGUAGE FOR BILINGUAL NOTIFICATIONS ============
+        AppStrings.language = settingsRepository.getLanguage()
+        
+        // ============ CREATE NOTIFICATION CHANNELS ONCE ============
+        // Done here (not per-notification) to avoid redundant system calls
+        ensureNotificationChannels()
+        
         // ============ CLEANUP PAUSED NOTIFICATION ============
-        // Cancel "Backup Dijeda" notification if exists (from previous interrupted run)
+        // Cancel paused notification if exists (from previous interrupted run)
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.cancel(3)
         
@@ -253,13 +260,13 @@ class BackupWorker @AssistedInject constructor(
                     
                     // Step 1: ALWAYS check Drive first (1 API call per folder, cached)
                     if (driveFilesCache == null) {
-                        setForeground(createForegroundInfo("Checking files..."))
+                        setForeground(createForegroundInfo(AppStrings.notifCheckingFiles))
                         val cacheResult = driveService.listFilesInFolder(remoteFolderId)
                         
                         // CRITICAL: If cache is null, network error occurred
                         // We MUST NOT continue - would cause duplicate uploads!
                         if (cacheResult == null) {
-                            setForeground(createForegroundInfo("Backup dijeda - Tidak bisa cek Drive"))
+                            setForeground(createForegroundInfo(AppStrings.notifCheckingDrive))
                             return Pair(-1, -1) // Signal to pause and retry later
                         }
                         
@@ -350,9 +357,9 @@ class BackupWorker @AssistedInject constructor(
                             // Show initial notification (resume-aware)
                             val actionLabel = if (existingDriveFileId != null) "Updating" else "Uploading"
                             val initText = if (isResuming && existingSession!!.bytesUploaded > 0) {
-                                "Melanjutkan $fileName (${formatFileSize(existingSession.bytesUploaded)}/${formatFileSize(fileSize)})"
+                                AppStrings.notifResuming(fileName, formatFileSize(existingSession.bytesUploaded), formatFileSize(fileSize))
                             } else {
-                                "$actionLabel $fileName"
+                                if (existingDriveFileId != null) AppStrings.notifUpdating(fileName) else AppStrings.notifUploading(fileName)
                             }
                             val initPercent = if (isResuming && existingSession!!.bytesUploaded > 0) {
                                 (existingSession.bytesUploaded * 100 / fileSize).toInt()
@@ -365,8 +372,7 @@ class BackupWorker @AssistedInject constructor(
                             val progressCallback = { bytesUploaded: Long, totalBytes: Long ->
                                 if (bytesUploaded >= 0 && totalBytes > 0) {
                                     val percent = (bytesUploaded * 100 / totalBytes).toInt()
-                                    val label = if (existingDriveFileId != null) "Updating" else "Uploading"
-                                    val progressText = "$label $fileName (${formatFileSize(bytesUploaded)}/${formatFileSize(totalBytes)})"
+                                    val progressText = AppStrings.notifResuming(fileName, formatFileSize(bytesUploaded), formatFileSize(totalBytes))
                                     val notification = createProgressNotification(progressText, percent, 100)
                                     val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                     mgr.notify(1, notification)
@@ -455,7 +461,7 @@ class BackupWorker @AssistedInject constructor(
                             } catch (e: java.io.IOException) {
                                 // ============ NETWORK ERROR → PAUSE ============
                                 android.util.Log.d("BackupWorker", "Upload interrupted: ${e.message}")
-                                setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
+                                setForeground(createForegroundInfo(AppStrings.notifPauseText))
                                 return Pair(-1, -1) // Pause — session is already saved in DB
                             } finally {
                                 // ALWAYS close inputStream — prevents file descriptor leak
@@ -471,11 +477,11 @@ class BackupWorker @AssistedInject constructor(
                             try {
                                 if (existingDriveFileId != null) {
                                     // UPDATE existing file
-                                    setForeground(createForegroundInfo("Updating $fileName", currentFileIndex, totalFilesToUpload))
+                                    setForeground(createForegroundInfo(AppStrings.notifUpdating(fileName), currentFileIndex, totalFilesToUpload))
                                     driveService.updateFile(existingDriveFileId, tempFile, mimeType)
                                 } else {
                                     // CREATE new file
-                                    setForeground(createForegroundInfo("Uploading $fileName", currentFileIndex, totalFilesToUpload))
+                                    setForeground(createForegroundInfo(AppStrings.notifUploading(fileName), currentFileIndex, totalFilesToUpload))
                                     driveService.uploadFile(tempFile, mimeType, remoteFolderId)
                                 }
                             } finally {
@@ -511,7 +517,7 @@ class BackupWorker @AssistedInject constructor(
                         // Don't waste time on multiple retries if network is genuinely down or flaking
                         if (!isInternetReachable()) {
                             // Network is down or blinked - pause IMMEDIATELY
-                            setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
+                            setForeground(createForegroundInfo(AppStrings.notifPauseText))
                             return Pair(-1, -1) // Signal to retry later
                         }
                         
@@ -538,7 +544,7 @@ class BackupWorker @AssistedInject constructor(
                     // Check if exception was caused by network going down (strict ping)
                     if (!isInternetReachable()) {
                         // Network is down or blinked - pause backup instead of counting as failed
-                        setForeground(createForegroundInfo("Woops, Pause dulu! Nanti kita ulangi"))
+                        setForeground(createForegroundInfo(AppStrings.notifPauseText))
                         return Pair(-1, -1) // Signal to retry later
                     }
                     
@@ -641,14 +647,8 @@ class BackupWorker @AssistedInject constructor(
 
     private fun showCompletionNotification(success: Int, failed: Int) {
         val id = "backup_complete_channel"
-        val title = if (failed == 0) "Backup Selesai" else "Backup Selesai dengan Error"
-        val text = if (failed == 0) "$success file berhasil di-upload" else "$success sukses, $failed gagal"
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(id, "Backup Complete", NotificationManager.IMPORTANCE_DEFAULT)
-            manager.createNotificationChannel(channel)
-        }
+        val title = if (failed == 0) AppStrings.notifCompleteTitle else AppStrings.notifCompleteWithErrorTitle
+        val text = if (failed == 0) AppStrings.notifCompleteText(success) else AppStrings.notifCompleteWithErrorText(success, failed)
 
         val notification = NotificationCompat.Builder(applicationContext, id)
             .setContentTitle(title)
@@ -663,17 +663,11 @@ class BackupWorker @AssistedInject constructor(
     
     private fun showPausedNotification(successSoFar: Int, failedSoFar: Int) {
         val id = "backup_paused_channel"
-        val title = "Backup Dijeda"
+        val title = AppStrings.notifPauseTitle
         val text = if (successSoFar > 0 || failedSoFar > 0) {
-            "Menunggu koneksi internet. Sementara: $successSoFar sukses, $failedSoFar gagal"
+            AppStrings.notifWaitingNetWithProgress(successSoFar, failedSoFar)
         } else {
-            "Menunggu koneksi internet untuk melanjutkan backup"
-        }
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(id, "Backup Paused", NotificationManager.IMPORTANCE_DEFAULT)
-            manager.createNotificationChannel(channel)
+            AppStrings.notifWaitingNet
         }
 
         val notification = NotificationCompat.Builder(applicationContext, id)
@@ -950,13 +944,8 @@ class BackupWorker @AssistedInject constructor(
     // Returns Notification directly instead of ForegroundInfo
     private fun createProgressNotification(progress: String, current: Int, total: Int): Notification {
         val id = "backup_channel"
-        val title = "Backup in Progress"
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW)
-            manager.createNotificationChannel(channel)
-        }
+        val title = AppStrings.notifProgressTitle
+        // Channel already created in ensureNotificationChannels() — no need to create here
         
         val bigTextStyle = NotificationCompat.BigTextStyle()
             .setBigContentTitle(title)
@@ -976,14 +965,8 @@ class BackupWorker @AssistedInject constructor(
 
     private fun createForegroundInfo(progress: String, current: Int = 0, total: Int = 0): ForegroundInfo {
         val id = "backup_channel"
-        val title = "Backup in Progress"
-        
-        // Create a Notification channel if necessary
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(id, title, NotificationManager.IMPORTANCE_LOW)
-            manager.createNotificationChannel(channel)
-        }
+        val title = AppStrings.notifProgressTitle
+        // Channel already created in ensureNotificationChannels() — no need to create here
         
         val builder = NotificationCompat.Builder(applicationContext, id)
             .setContentTitle(title)
@@ -992,24 +975,37 @@ class BackupWorker @AssistedInject constructor(
             .setOngoing(true)
             .setOnlyAlertOnce(true)
         
-        // Layout 3 baris: Title -> File name -> Progress bar
         if (total > 0) {
-            // Use BigTextStyle for multi-line content
             val bigTextStyle = NotificationCompat.BigTextStyle()
                 .setBigContentTitle(title)
-                .bigText(progress) // File name on second line
+                .bigText(progress)
             
             builder.setStyle(bigTextStyle)
-            builder.setContentText(progress) // Also set for collapsed state
-            builder.setProgress(total, current, false) // Progress bar at bottom
-            builder.setSubText("Memeriksa $current dari $total file") // Counter in header
+            builder.setContentText(progress)
+            builder.setProgress(total, current, false)
+            builder.setSubText(AppStrings.notifProgressCounter(current, total))
         } else {
-            // Preparing state (no progress yet)
             builder.setContentText(progress)
             builder.setProgress(0, 0, true) // Indeterminate progress
         }
         
         return ForegroundInfo(1, builder.build())
+    }
+    
+    // Create all notification channels once per Worker run (Android O+)
+    private fun ensureNotificationChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(
+                NotificationChannel("backup_channel", AppStrings.notifChannelName, NotificationManager.IMPORTANCE_LOW)
+            )
+            manager.createNotificationChannel(
+                NotificationChannel("backup_complete_channel", AppStrings.notifChannelComplete, NotificationManager.IMPORTANCE_DEFAULT)
+            )
+            manager.createNotificationChannel(
+                NotificationChannel("backup_paused_channel", AppStrings.notifChannelPaused, NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
     }
     
     // Count files recursively for progress tracking

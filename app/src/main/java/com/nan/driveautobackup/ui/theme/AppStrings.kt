@@ -1293,4 +1293,64 @@ object AppStrings {
             "The app is optimized for battery saving. Use the 'Only while charging' option if concerned about battery."
         else
             "Aplikasi dioptimalkan untuk hemat baterai. Gunakan opsi 'Hanya saat mengisi daya' jika khawatir tentang baterai."
+
+    // ============ NOTIFICATION STRINGS ============
+    val notifChannelName: String
+        get() = if (language == "en") "Backup Progress" else "Progress Backup"
+
+    val notifChannelComplete: String
+        get() = if (language == "en") "Backup Complete" else "Backup Selesai"
+
+    val notifChannelPaused: String
+        get() = if (language == "en") "Backup Paused" else "Backup Dijeda"
+
+    val notifProgressTitle: String
+        get() = if (language == "en") "Backup in Progress" else "Backup Berjalan"
+
+    val notifCheckingFiles: String
+        get() = if (language == "en") "Checking files..." else "Memeriksa file..."
+
+    val notifCheckingDrive: String
+        get() = if (language == "en") "Backup paused - Could not check Drive" else "Backup dijeda - Tidak bisa cek Drive"
+
+    val notifPauseTitle: String
+        get() = if (language == "en") "Backup Paused" else "Backup Dijeda"
+
+    val notifPauseText: String
+        get() = if (language == "en") "Waiting for internet connection..." else "Woops, Pause dulu! Nanti kita ulangi"
+
+    val notifWaitingNet: String
+        get() = if (language == "en") "Waiting for internet connection to resume" else "Menunggu koneksi internet untuk melanjutkan backup"
+
+    fun notifWaitingNetWithProgress(success: Int, failed: Int): String =
+        if (language == "en") "Waiting for internet. So far: $success done, $failed failed"
+        else "Menunggu koneksi internet. Sementara: $success sukses, $failed gagal"
+
+    fun notifUploading(fileName: String): String =
+        if (language == "en") "Uploading $fileName" else "Mengupload $fileName"
+
+    fun notifUpdating(fileName: String): String =
+        if (language == "en") "Updating $fileName" else "Memperbarui $fileName"
+
+    fun notifResuming(fileName: String, uploaded: String, total: String): String =
+        if (language == "en") "Resuming $fileName ($uploaded/$total)"
+        else "Melanjutkan $fileName ($uploaded/$total)"
+
+    fun notifProgressCounter(current: Int, total: Int): String =
+        if (language == "en") "Checking $current of $total files"
+        else "Memeriksa $current dari $total file"
+
+    val notifCompleteTitle: String
+        get() = if (language == "en") "Backup Complete" else "Backup Selesai"
+
+    val notifCompleteWithErrorTitle: String
+        get() = if (language == "en") "Backup Complete with Errors" else "Backup Selesai dengan Error"
+
+    fun notifCompleteText(success: Int): String =
+        if (language == "en") "$success file(s) uploaded successfully"
+        else "$success file berhasil di-upload"
+
+    fun notifCompleteWithErrorText(success: Int, failed: Int): String =
+        if (language == "en") "$success succeeded, $failed failed"
+        else "$success sukses, $failed gagal"
 }
