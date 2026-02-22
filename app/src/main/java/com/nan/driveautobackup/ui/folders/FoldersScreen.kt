@@ -165,7 +165,7 @@ fun FoldersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        val greenHeight = size.height * 0.55f
+                        val greenHeight = 200.dp.toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(
