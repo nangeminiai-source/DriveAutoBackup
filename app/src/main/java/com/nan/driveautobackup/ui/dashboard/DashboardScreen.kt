@@ -18,9 +18,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,194 +91,161 @@ fun DashboardContent(
     // Get responsive dimensions
     val dimens = AppDimens.get()
     
-    // Outer Box with green curved background
-    Box(
+    // Capture Primary color for drawBehind lambda
+    val primaryColor = Primary
+
+    // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Background),
+        contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
-        // Green curved background at the top
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(280.dp)
-                .background(
-                    color = Primary,
-                    shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-                )
-        )
-
-        // LazyColumn untuk performa optimal - hanya render item yang visible
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = dimens.screenPaddingHorizontal,
-                end = dimens.screenPaddingHorizontal,
-                top = dimens.screenPaddingTop,
-                bottom = dimens.screenPaddingBottom
-            )
-        ) {
-        // ============ HEADER ============
+        // ============ GREEN HEADER SECTION (scrollable) ============
         item {
-            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                Text(
-                    text = "DriveAutoBackup",
-                    fontSize = dimens.titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
-                Text(
-                    text = AppStrings.dashboardSubheader,
-                    fontSize = dimens.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White.copy(alpha = 0.85f)
-                )
-            }
-        }
-        
-        // ============ BATTERY OPTIMIZATION WARNING ============
-        // Card persists until user actually disables battery optimization
-        if (isBatteryOptimized) {
-            item(key = "battery_warning") {
-                BatteryOptimizationCard(
-                    onClick = {
-                        // Open system battery optimization settings directly
-                        BatteryOptimizationHelper.createRequestIgnoreBatteryOptimizationsIntent(context)?.let {
-                            context.startActivity(it)
-                        }
-                        // Refresh status when user returns
-                        viewModel.checkBatteryOptimization()
-                    }
-                )
-            }
-        }
-
-        // ============ GOOGLE ACCOUNT CARD ============
-        item {
-            // Use cached values from outside LazyColumn
-            
-            Card(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dimens.sectionSpacing),
-                colors = CardDefaults.cardColors(containerColor = Card),
-                shape = CardShape,
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    .drawBehind {
+                        // Draw green curved background covering ~55% of this item
+                        val greenHeight = size.height * 0.55f
+                        val cornerRadiusPx = 32.dp.toPx()
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, 0f, size.width, greenHeight),
+                                    topLeft = CornerRadius.Zero,
+                                    topRight = CornerRadius.Zero,
+                                    bottomLeft = CornerRadius(cornerRadiusPx),
+                                    bottomRight = CornerRadius(cornerRadiusPx)
+                                )
+                            )
+                        }
+                        drawPath(path, color = primaryColor)
+                    }
             ) {
-                Column(modifier = Modifier.padding(dimens.cardPadding)) {
-                    // Account Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Avatar
-                        Box(
-                            modifier = Modifier
-                                .size(dimens.avatarSize)
-                                .clip(CircleShape)
-                                .background(Primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = account?.displayName?.take(2)?.uppercase() ?: "NA",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = dimens.bodySize
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = account?.displayName ?: "User",
-                                fontSize = dimens.sectionHeaderSize,
-                                fontWeight = FontWeight.Medium,
-                                color = Foreground
-                            )
-                            Text(
-                                text = AppStrings.googleDriveConnected,
-                                fontSize = dimens.subtitleSize,
-                                color = MutedForeground
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(dimens.sectionSpacing))
-
-                    // Storage Row  
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = dimens.screenPaddingHorizontal,
+                            end = dimens.screenPaddingHorizontal,
+                            top = dimens.screenPaddingTop
+                        )
+                ) {
+                    // Header
+                    Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
                         Text(
-                            text = "Storage Drive",
-                            fontSize = dimens.bodySize,
-                            color = MutedForeground
+                            text = "DriveAutoBackup",
+                            fontSize = dimens.titleSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
                         )
                         Text(
-                            text = "$usageGB / $limitGB",
+                            text = AppStrings.dashboardSubheader,
                             fontSize = dimens.bodySize,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Foreground
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
+                    // Battery Optimization Warning (conditional)
+                    if (isBatteryOptimized) {
+                        BatteryOptimizationCard(
+                            onClick = {
+                                BatteryOptimizationHelper.createRequestIgnoreBatteryOptimizationsIntent(context)?.let {
+                                    context.startActivity(it)
+                                }
+                                viewModel.checkBatteryOptimization()
+                            }
+                        )
+                    }
 
-                    // Progress Bar - segmented: Backup (green) + Otther (dark gray)
-                    val driveUsage = storageQuota?.usage ?: 0L
-                    
-                    // 1. Min Bar Width (3%) - The "Container" for small usage
-                    val minBarFraction = 0.03f
-                    val minBackupFraction = 0.01f
-                    
-                    // 2. Calculate Total Display Width (Boosted to 3% if needed)
-                    // If usage is 0.1%, we boost it to 3%.
-                    val displayTotalProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
-                    
-                    // 3. Calculate Backup Width PROPORTIONALLY inside the boosted container
-                    // If Backup is 50% of Usage, it should take 50% of the 3% container.
-                    // But we also enforce a 1% minimum for backup itself so it's never invisible.
-                    val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
-                    val calculatedBackupProgress = backupRatioOfUsage * displayTotalProgress
-                    
-                    // 4. Final Backup Display (Boosted to 1% min, but never exceed Total)
-                    val displayBackupProgress = if (totalSize > 0) {
-                        calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(displayTotalProgress)
-                    } else 0f
-
-                    Box(
+                    // Google Account Card
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(dimens.progressBarHeight)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Muted)
+                            .padding(bottom = dimens.sectionSpacing),
+                        colors = CardDefaults.cardColors(containerColor = Card),
+                        shape = CardShape,
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
-                        // Layer 1: Total usage (Backup + Others) in dark gray
-                        if (displayTotalProgress > 0f) {
+                        Column(modifier = Modifier.padding(dimens.cardPadding)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dimens.avatarSize)
+                                        .clip(CircleShape)
+                                        .background(Primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = account?.displayName?.take(2)?.uppercase() ?: "NA",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = dimens.bodySize
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = account?.displayName ?: "User",
+                                        fontSize = dimens.sectionHeaderSize,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Foreground
+                                    )
+                                    Text(
+                                        text = AppStrings.googleDriveConnected,
+                                        fontSize = dimens.subtitleSize,
+                                        color = MutedForeground
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(dimens.sectionSpacing))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(text = "Storage Drive", fontSize = dimens.bodySize, color = MutedForeground)
+                                Text(text = "$usageGB / $limitGB", fontSize = dimens.bodySize, fontWeight = FontWeight.SemiBold, color = Foreground)
+                            }
+
+                            Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
+
+                            val driveUsage = storageQuota?.usage ?: 0L
+                            val minBarFraction = 0.03f
+                            val minBackupFraction = 0.01f
+                            val displayTotalProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                            val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
+                            val calculatedBackupProgress = backupRatioOfUsage * displayTotalProgress
+                            val displayBackupProgress = if (totalSize > 0) {
+                                calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(displayTotalProgress)
+                            } else 0f
+
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(displayTotalProgress.coerceIn(0f, 1f))
-                                    .fillMaxHeight()
-                                    .background(MutedForeground)
-                            )
-                        }
-                        // Layer 2: Backup portion in green (overlaid on left)
-                        if (displayBackupProgress > 0f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f))
-                                    .fillMaxHeight()
-                                    .background(Primary)
-                            )
+                                    .fillMaxWidth()
+                                    .height(dimens.progressBarHeight)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Muted)
+                            ) {
+                                if (displayTotalProgress > 0f) {
+                                    Box(modifier = Modifier.fillMaxWidth(displayTotalProgress.coerceIn(0f, 1f)).fillMaxHeight().background(MutedForeground))
+                                }
+                                if (displayBackupProgress > 0f) {
+                                    Box(modifier = Modifier.fillMaxWidth(displayBackupProgress.coerceIn(0f, 1f)).fillMaxHeight().background(Primary))
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
+                            Text(text = "$availableGB ${AppStrings.available}", fontSize = dimens.subtitleSize, color = MutedForeground)
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
-                    Text(
-                        text = "$availableGB ${AppStrings.available}",
-                        fontSize = dimens.subtitleSize,
-                        color = MutedForeground
-                    )
                 }
             }
         }
@@ -282,6 +255,7 @@ fun DashboardContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .padding(bottom = dimens.sectionSpacing),
                 horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
             ) {
@@ -368,6 +342,7 @@ fun DashboardContent(
                     if (!isBackupRunning) viewModel.triggerBackup() 
                 },
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .height(dimens.buttonHeight),
                 colors = ButtonDefaults.buttonColors(
@@ -407,7 +382,7 @@ fun DashboardContent(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(dimens.sectionSpacing))
+            Spacer(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).height(dimens.sectionSpacing))
         }
 
         // ============ BACKUP STATUS CARD ============
@@ -434,6 +409,7 @@ fun DashboardContent(
                 
                 Card(
                     modifier = Modifier
+                        .padding(horizontal = dimens.screenPaddingHorizontal)
                         .fillMaxWidth()
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
@@ -519,6 +495,7 @@ fun DashboardContent(
         item {
             Row(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.itemSpacing),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -541,7 +518,9 @@ fun DashboardContent(
 
         // ============ FOLDER LIST - Each folder in its own Card ============
         items(displayFolders, key = { it.uriString }) { folder ->
-            FolderCard(folder = folder)
+            Box(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
+                FolderCard(folder = folder)
+            }
         }
         
         // ============ AKTIVITAS TERAKHIR ============
@@ -552,7 +531,7 @@ fun DashboardContent(
                     fontSize = dimens.sectionHeaderSize,
                     fontWeight = FontWeight.SemiBold,
                     color = Foreground,
-                    modifier = Modifier.padding(top = dimens.sectionSpacing, bottom = dimens.itemSpacing)
+                    modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(top = dimens.sectionSpacing, bottom = dimens.itemSpacing)
                 )
             }
             
@@ -571,7 +550,7 @@ fun DashboardContent(
                 // Card wrapper only on first item, content continues through
                 if (isFirst) {
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = if (logsCount == 1) 8.dp else 0.dp, bottomEnd = if (logsCount == 1) 8.dp else 0.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -588,7 +567,7 @@ fun DashboardContent(
                     }
                 } else {
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = if (isLast) 8.dp else 0.dp, bottomEnd = if (isLast) 8.dp else 0.dp),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
