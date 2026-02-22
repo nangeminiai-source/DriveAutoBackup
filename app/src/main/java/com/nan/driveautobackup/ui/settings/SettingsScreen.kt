@@ -13,12 +13,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nan.driveautobackup.R
@@ -143,75 +149,102 @@ fun SettingsScreen(
 
     // Get responsive dimensions
     val dimens = AppDimens.get()
+    val primaryColor = Primary
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     
-    // LazyColumn untuk performa optimal - hanya render item yang visible
+    // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(Background),
-        contentPadding = PaddingValues(
-            start = dimens.screenPaddingHorizontal,
-            end = dimens.screenPaddingHorizontal,
-            top = dimens.screenPaddingTop,
-            bottom = dimens.screenPaddingBottom
-        )
+        contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
-        // ============ HEADER ============
+        // ============ GREEN HEADER SECTION (scrollable) ============
         item {
-            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                Text(
-                    text = AppStrings.settingsTitle,
-                    fontSize = dimens.titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Foreground
-                )
-                Text(
-                    text = AppStrings.settingsSubtitle,
-                    fontSize = dimens.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    color = MutedForeground
-                )
-            }
-        }
-
-        // ============ KONDISI BACKUP SECTION ============
-        item {
-            Text(
-                text = AppStrings.backupConditions,
-                fontSize = dimens.captionSize,
-                fontWeight = FontWeight.Medium,
-                color = MutedForeground,
-                modifier = Modifier.padding(bottom = dimens.itemSpacing)
-            )
-
-            Card(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dimens.sectionSpacing),
-                colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    .drawBehind {
+                        val greenHeight = (screenHeightDp * 0.25f).toPx()
+                        val cornerRadiusPx = 32.dp.toPx()
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, 0f, size.width, greenHeight),
+                                    topLeft = CornerRadius.Zero,
+                                    topRight = CornerRadius.Zero,
+                                    bottomLeft = CornerRadius(cornerRadiusPx),
+                                    bottomRight = CornerRadius(cornerRadiusPx)
+                                )
+                            )
+                        }
+                        drawPath(path, color = primaryColor)
+                    }
             ) {
-                Column {
-                    SettingsToggleRow(
-                        iconRes = R.drawable.ic_wifi,
-                        iconBg = BlueLight,
-                        iconTint = BlueDark,
-                        title = AppStrings.wifiOnly,
-                        subtitle = AppStrings.wifiOnlyDesc,
-                        checked = wifiOnly,
-                        onCheckedChange = { viewModel.setWifiOnly(it) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = dimens.screenPaddingHorizontal,
+                            end = dimens.screenPaddingHorizontal,
+                            top = dimens.screenPaddingTop
+                        )
+                ) {
+                    // Header
+                    Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
+                        Text(
+                            text = AppStrings.settingsTitle,
+                            fontSize = dimens.titleSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = AppStrings.settingsSubtitle,
+                            fontSize = dimens.bodySize,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    // Kondisi Backup section (inside green area)
+                    Text(
+                        text = AppStrings.backupConditions,
+                        fontSize = dimens.captionSize,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(bottom = dimens.itemSpacing)
                     )
-                    Divider(modifier = Modifier.padding(horizontal = dimens.cardPadding), color = Border)
-                    SettingsToggleRow(
-                        iconRes = R.drawable.ic_lightning,
-                        iconBg = YellowLight,
-                        iconTint = YellowDark,
-                        title = AppStrings.chargingOnly,
-                        subtitle = AppStrings.chargingOnlyDesc,
-                        checked = chargingOnly,
-                        onCheckedChange = { viewModel.setChargingOnly(it) }
-                    )
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = dimens.sectionSpacing),
+                        colors = CardDefaults.cardColors(containerColor = Card),
+                        shape = RoundedCornerShape(8.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Column {
+                            SettingsToggleRow(
+                                iconRes = R.drawable.ic_wifi,
+                                iconBg = BlueLight,
+                                iconTint = BlueDark,
+                                title = AppStrings.wifiOnly,
+                                subtitle = AppStrings.wifiOnlyDesc,
+                                checked = wifiOnly,
+                                onCheckedChange = { viewModel.setWifiOnly(it) }
+                            )
+                            Divider(modifier = Modifier.padding(horizontal = dimens.cardPadding), color = Border)
+                            SettingsToggleRow(
+                                iconRes = R.drawable.ic_lightning,
+                                iconBg = YellowLight,
+                                iconTint = YellowDark,
+                                title = AppStrings.chargingOnly,
+                                subtitle = AppStrings.chargingOnlyDesc,
+                                checked = chargingOnly,
+                                onCheckedChange = { viewModel.setChargingOnly(it) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -223,11 +256,12 @@ fun SettingsScreen(
                 fontSize = dimens.captionSize,
                 fontWeight = FontWeight.Medium,
                 color = MutedForeground,
-                modifier = Modifier.padding(bottom = dimens.itemSpacing)
+                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
             )
 
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -275,11 +309,12 @@ fun SettingsScreen(
                 fontSize = dimens.captionSize,
                 fontWeight = FontWeight.Medium,
                 color = MutedForeground,
-                modifier = Modifier.padding(bottom = dimens.itemSpacing)
+                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
             )
 
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.itemSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -300,6 +335,7 @@ fun SettingsScreen(
             // Warning Card
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = WarningLight),
@@ -333,11 +369,11 @@ fun SettingsScreen(
                 fontSize = dimens.captionSize,
                 fontWeight = FontWeight.Medium,
                 color = MutedForeground,
-                modifier = Modifier.padding(bottom = dimens.itemSpacing)
+                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
             )
 
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)

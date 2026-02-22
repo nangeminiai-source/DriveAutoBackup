@@ -22,7 +22,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -92,114 +98,102 @@ fun HistoryScreen(
 
     // Get responsive dimensions
     val dimens = AppDimens.get()
+    val primaryColor = Primary
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(Background),
-        contentPadding = PaddingValues(
-            start = dimens.screenPaddingHorizontal,
-            end = dimens.screenPaddingHorizontal,
-            top = dimens.screenPaddingTop,
-            bottom = dimens.screenPaddingBottom
-        )
+        contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
-        // ============ HEADER ============
-        item(key = "header") {
-            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                Text(
-                    text = AppStrings.historyTitle,
-                    fontSize = dimens.titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Foreground
-                )
-                Text(
-                    text = AppStrings.historySubtitle,
-                    fontSize = dimens.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    color = MutedForeground
-                )
-            }
-        }
-
-        // ============ SUMMARY STATS ============
-        item(key = "stats") {
-            Row(
+        // ============ GREEN HEADER SECTION (scrollable) ============
+        item(key = "green_header") {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dimens.sectionSpacing),
-                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
+                    .drawBehind {
+                        val greenHeight = (screenHeightDp * 0.25f).toPx()
+                        val cornerRadiusPx = 32.dp.toPx()
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, 0f, size.width, greenHeight),
+                                    topLeft = CornerRadius.Zero,
+                                    topRight = CornerRadius.Zero,
+                                    bottomLeft = CornerRadius(cornerRadiusPx),
+                                    bottomRight = CornerRadius(cornerRadiusPx)
+                                )
+                            )
+                        }
+                        drawPath(path, color = primaryColor)
+                    }
             ) {
-                // Total File
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = dimens.screenPaddingHorizontal,
+                            end = dimens.screenPaddingHorizontal,
+                            top = dimens.screenPaddingTop
+                        )
                 ) {
-                    Column(
-                        modifier = Modifier.padding(dimens.cardPaddingSmall),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    // Header
+                    Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
                         Text(
-                            text = "$totalCount",
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
+                            text = AppStrings.historyTitle,
+                            fontSize = dimens.titleSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
                         )
                         Text(
-                            text = "Total File",
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
+                            text = AppStrings.historySubtitle,
+                            fontSize = dimens.bodySize,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
-                }
-                // Berhasil
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(dimens.cardPaddingSmall),
-                        horizontalAlignment = Alignment.CenterHorizontally
+
+                    // Summary Stats
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = dimens.sectionSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
                     ) {
-                        Text(
-                            text = "$successCount",
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
-                        )
-                        Text(
-                            text = AppStrings.success,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                    }
-                }
-                // Gagal
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(dimens.cardPaddingSmall),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "$failedCount",
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
-                        )
-                        Text(
-                            text = AppStrings.failed,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Card),
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "$totalCount", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                                Text(text = "Total File", fontSize = dimens.subtitleSize, color = MutedForeground)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Card),
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "$successCount", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                                Text(text = AppStrings.success, fontSize = dimens.subtitleSize, color = MutedForeground)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Card),
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(text = "$failedCount", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                                Text(text = AppStrings.failed, fontSize = dimens.subtitleSize, color = MutedForeground)
+                            }
+                        }
                     }
                 }
             }
@@ -209,6 +203,7 @@ fun HistoryScreen(
         item(key = "filters") {
             Row(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .horizontalScroll(rememberScrollState())
                     .padding(bottom = dimens.sectionSpacing),
                 horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
@@ -238,6 +233,7 @@ fun HistoryScreen(
         // ============ GROUPED HISTORY ============
         groupedLogs.forEach { group ->
             item(key = "group_${group.dateKey}") {
+                Box(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
                 ExpandableDateCard(
                     group = group,
                     isExpanded = expandedGroups[group.dateKey] ?: false,
@@ -248,6 +244,7 @@ fun HistoryScreen(
                     autoDeleteEnabledAt = autoDeleteEnabledAt,
                     autoDeleteApplyPrevious = autoDeleteApplyPrevious
                 )
+                }
             }
         }
 
@@ -256,6 +253,7 @@ fun HistoryScreen(
             item(key = "empty") {
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = dimens.screenPaddingHorizontal)
                         .fillMaxWidth()
                         .padding(vertical = 40.dp),
                     contentAlignment = Alignment.Center
