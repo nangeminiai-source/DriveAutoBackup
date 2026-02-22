@@ -14,7 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -187,96 +192,121 @@ private fun AccountMainContent(
 ) {
     val dimens = AppDimens.get()
     
-    // LazyColumn untuk performa optimal - hanya render item yang visible
+    // Capture Primary color for drawBehind lambda
+    val primaryColor = Primary
+
+    // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(Background),
-        contentPadding = PaddingValues(
-            start = dimens.screenPaddingHorizontal,
-            end = dimens.screenPaddingHorizontal,
-            top = dimens.screenPaddingTop,
-            bottom = dimens.screenPaddingBottom
-        )
+        contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
-        // ============ HEADER ============
+        // ============ GREEN HEADER SECTION (scrollable) ============
         item {
-            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                Text(
-                    text = AppStrings.accountTitle,
-                    fontSize = dimens.titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Foreground
-                )
-                Text(
-                    text = AppStrings.accountSubtitle,
-                    fontSize = dimens.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    color = MutedForeground
-                )
-            }
-        }
-
-        // ============ PROFILE CARD ============
-        item {
-            Card(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dimens.sectionSpacing),
-                colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    .drawBehind {
+                        val greenHeight = size.height * 0.55f
+                        val cornerRadiusPx = 32.dp.toPx()
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, 0f, size.width, greenHeight),
+                                    topLeft = CornerRadius.Zero,
+                                    topRight = CornerRadius.Zero,
+                                    bottomLeft = CornerRadius(cornerRadiusPx),
+                                    bottomRight = CornerRadius(cornerRadiusPx)
+                                )
+                            )
+                        }
+                        drawPath(path, color = primaryColor)
+                    }
             ) {
-                Row(
-                    modifier = Modifier.padding(dimens.cardPadding),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = dimens.screenPaddingHorizontal,
+                            end = dimens.screenPaddingHorizontal,
+                            top = dimens.screenPaddingTop
+                        )
                 ) {
-                    // Avatar
-                    Box(
-                        modifier = Modifier
-                            .size(dimens.avatarSizeLarge)
-                            .clip(CircleShape)
-                            .background(Primary),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    // Header
+                    Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
                         Text(
-                            text = account?.displayName?.take(2)?.uppercase() ?: "NA",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = dimens.sectionHeaderSize
+                            text = AppStrings.accountTitle,
+                            fontSize = dimens.titleSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = AppStrings.accountSubtitle,
+                            fontSize = dimens.bodySize,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
-                    
-                    Spacer(modifier = Modifier.width(dimens.sectionSpacing))
-                    
-                    Column {
-                        Text(
-                            text = account?.displayName ?: "John Doe",
-                            fontSize = dimens.bodySize,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Foreground
-                        )
-                        Text(
-                            text = account?.email ?: "johndoe@gmail.com",
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+
+                    // Profile Card
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = dimens.sectionSpacing),
+                        colors = CardDefaults.cardColors(containerColor = Card),
+                        shape = RoundedCornerShape(8.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(dimens.cardPadding),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .background(Success, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = AppStrings.connected,
-                                fontSize = dimens.subtitleSize,
-                                color = Primary,
-                                fontWeight = FontWeight.Medium
-                            )
+                                    .size(dimens.avatarSizeLarge)
+                                    .clip(CircleShape)
+                                    .background(Primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = account?.displayName?.take(2)?.uppercase() ?: "NA",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = dimens.sectionHeaderSize
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(dimens.sectionSpacing))
+                            Column {
+                                Text(
+                                    text = account?.displayName ?: "John Doe",
+                                    fontSize = dimens.bodySize,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Foreground
+                                )
+                                Text(
+                                    text = account?.email ?: "johndoe@gmail.com",
+                                    fontSize = dimens.subtitleSize,
+                                    color = MutedForeground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(Success, CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = AppStrings.connected,
+                                        fontSize = dimens.subtitleSize,
+                                        color = Primary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -287,6 +317,7 @@ private fun AccountMainContent(
         item {
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -421,6 +452,7 @@ private fun AccountMainContent(
         item {
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -515,6 +547,7 @@ private fun AccountMainContent(
         item {
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = Card),
@@ -574,6 +607,7 @@ private fun AccountMainContent(
         item {
             Card(
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .clickable { onLogoutClick() },
                 colors = CardDefaults.cardColors(containerColor = Destructive),
@@ -611,7 +645,7 @@ private fun AccountMainContent(
                 fontSize = 12.sp,
                 color = MutedForeground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth()
             )
         }
     }

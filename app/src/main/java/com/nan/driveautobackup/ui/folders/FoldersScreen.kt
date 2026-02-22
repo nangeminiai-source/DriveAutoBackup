@@ -20,7 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -144,114 +149,110 @@ fun FoldersScreen(
         }
     }
     
-    // LazyColumn untuk performa optimal - hanya render item yang visible
+    // Capture Primary color for drawBehind lambda
+    val primaryColor = Primary
+
+    // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(Background),
-        contentPadding = PaddingValues(
-            start = dimens.screenPaddingHorizontal,
-            end = dimens.screenPaddingHorizontal,
-            top = dimens.screenPaddingTop,
-            bottom = dimens.screenPaddingBottom
-        )
+        contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
-        // ============ HEADER ============
+        // ============ GREEN HEADER SECTION (scrollable) ============
         item {
-            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                Text(
-                    text = AppStrings.foldersTitle,
-                    fontSize = dimens.titleSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Foreground
-                )
-                Text(
-                    text = AppStrings.foldersSubtitle,
-                    fontSize = dimens.bodySize,
-                    fontWeight = FontWeight.Medium,
-                    color = MutedForeground
-                )
-            }
-        }
-
-        // ============ STATS CARDS - 2 cards side by side ============
-        item {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = dimens.sectionSpacing),
-                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
-            ) {
-                // Card 1: Folder Aktif
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(dimens.cardPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = AppStrings.activeFoldersLabel,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = "$enabledCount",
-                                fontSize = dimens.statNumberSize,
-                                fontWeight = FontWeight.Bold,
-                                color = Foreground
-                            )
-                            Text(
-                                text = " / $totalCount",
-                                fontSize = dimens.bodySize,
-                                color = MutedForeground,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                    .drawBehind {
+                        val greenHeight = size.height * 0.55f
+                        val cornerRadiusPx = 32.dp.toPx()
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, 0f, size.width, greenHeight),
+                                    topLeft = CornerRadius.Zero,
+                                    topRight = CornerRadius.Zero,
+                                    bottomLeft = CornerRadius(cornerRadiusPx),
+                                    bottomRight = CornerRadius(cornerRadiusPx)
+                                )
                             )
                         }
+                        drawPath(path, color = primaryColor)
                     }
-                }
-                
-                // Card 2: Total File
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = dimens.screenPaddingHorizontal,
+                            end = dimens.screenPaddingHorizontal,
+                            top = dimens.screenPaddingTop
+                        )
                 ) {
-                    Column(
+                    // Header
+                    Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
+                        Text(
+                            text = AppStrings.foldersTitle,
+                            fontSize = dimens.titleSize,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = AppStrings.foldersSubtitle,
+                            fontSize = dimens.bodySize,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    // Stats Cards
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(dimens.cardPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(bottom = dimens.sectionSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
                     ) {
-                        Text(
-                            text = AppStrings.totalFile,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        
-                        // Style matches "Folder Aktif" card: Bold Active / Normal Total
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                text = "$activeTotalFiles",
-                                fontSize = dimens.statNumberSize,
-                                fontWeight = FontWeight.Bold,
-                                color = Foreground
-                            )
-                            Text(
-                                text = " / $totalFiles",
-                                fontSize = dimens.bodySize,
-                                color = MutedForeground,
-                                modifier = Modifier.padding(bottom = 4.dp)
-                            )
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Card),
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(dimens.cardPadding),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(text = AppStrings.activeFoldersLabel, fontSize = dimens.subtitleSize, color = MutedForeground)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(text = "$enabledCount", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                                    Text(text = " / $totalCount", fontSize = dimens.bodySize, color = MutedForeground, modifier = Modifier.padding(bottom = 4.dp))
+                                }
+                            }
+                        }
+
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Card),
+                            shape = RoundedCornerShape(8.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(dimens.cardPadding),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(text = AppStrings.totalFile, fontSize = dimens.subtitleSize, color = MutedForeground)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(text = "$activeTotalFiles", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                                    Text(text = " / $totalFiles", fontSize = dimens.bodySize, color = MutedForeground, modifier = Modifier.padding(bottom = 4.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -263,6 +264,7 @@ fun FoldersScreen(
             Button(
                 onClick = { launcher.launch(null) },
                 modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .height(dimens.buttonHeight),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary),
@@ -293,13 +295,15 @@ fun FoldersScreen(
         // ============ FOLDER LIST ============
         items(folders, key = { it.uriString }) { folder ->
             val isValid = validUris.contains(folder.uriString)
+            Box(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
             FolderCard(
                 folder = folder,
                 isValid = isValid,
                 onToggle = { viewModel.toggleFolder(folder) },
                 onRefresh = { viewModel.refreshFolder(folder) },
-                onDelete = { folderToDelete = folder }  // Show confirmation instead of direct delete
+                onDelete = { folderToDelete = folder }
             )
+            }
         }
 
         // ============ EMPTY STATE ============
@@ -307,6 +311,7 @@ fun FoldersScreen(
             item {
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = dimens.screenPaddingHorizontal)
                         .fillMaxWidth()
                         .padding(vertical = dimens.sectionSpacing * 2),
                     contentAlignment = Alignment.Center
