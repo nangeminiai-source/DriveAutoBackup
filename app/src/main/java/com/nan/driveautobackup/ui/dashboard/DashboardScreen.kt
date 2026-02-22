@@ -85,18 +85,33 @@ fun DashboardContent(
     // Get responsive dimensions
     val dimens = AppDimens.get()
     
-    // LazyColumn untuk performa optimal - hanya render item yang visible
-    LazyColumn(
+    // Outer Box with green curved background
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Background),
-        contentPadding = PaddingValues(
-            start = dimens.screenPaddingHorizontal,
-            end = dimens.screenPaddingHorizontal,
-            top = dimens.screenPaddingTop,
-            bottom = dimens.screenPaddingBottom
-        )
+            .background(Background)
     ) {
+        // Green curved background at the top
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .background(
+                    color = Primary,
+                    shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+                )
+        )
+
+        // LazyColumn untuk performa optimal - hanya render item yang visible
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = dimens.screenPaddingHorizontal,
+                end = dimens.screenPaddingHorizontal,
+                top = dimens.screenPaddingTop,
+                bottom = dimens.screenPaddingBottom
+            )
+        ) {
         // ============ HEADER ============
         item {
             Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
@@ -104,13 +119,13 @@ fun DashboardContent(
                     text = "DriveAutoBackup",
                     fontSize = dimens.titleSize,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Foreground
+                    color = Color.White
                 )
                 Text(
                     text = AppStrings.dashboardSubheader,
                     fontSize = dimens.bodySize,
                     fontWeight = FontWeight.Medium,
-                    color = MutedForeground
+                    color = Color.White.copy(alpha = 0.85f)
                 )
             }
         }
@@ -590,6 +605,7 @@ fun DashboardContent(
                     }
                 }
             }
+        }
         }
     }
 }
