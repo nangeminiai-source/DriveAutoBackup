@@ -224,14 +224,13 @@ fun FoldersScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(dimens.cardPadding),
+                                    .padding(dimens.cardPaddingSmall),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(text = AppStrings.activeFoldersLabel, fontSize = dimens.subtitleSize, color = MutedForeground)
-                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(text = "$enabledCount", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
-                                    Text(text = " / $totalCount", fontSize = dimens.bodySize, color = MutedForeground, modifier = Modifier.padding(bottom = 4.dp))
+                                    Text(text = " / $totalCount", fontSize = dimens.bodySize, color = MutedForeground)
                                 }
                             }
                         }
@@ -245,14 +244,13 @@ fun FoldersScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(dimens.cardPadding),
+                                    .padding(dimens.cardPaddingSmall),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(text = AppStrings.totalFile, fontSize = dimens.subtitleSize, color = MutedForeground)
-                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(text = "$activeTotalFiles", fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
-                                    Text(text = " / $totalFiles", fontSize = dimens.bodySize, color = MutedForeground, modifier = Modifier.padding(bottom = 4.dp))
+                                    Text(text = " / $totalFiles", fontSize = dimens.bodySize, color = MutedForeground)
                                 }
                             }
                         }
