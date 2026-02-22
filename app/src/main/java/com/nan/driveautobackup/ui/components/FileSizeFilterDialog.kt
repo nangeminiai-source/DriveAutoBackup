@@ -141,9 +141,7 @@ fun FileSizeFilterDialog(
                         Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
                     }
                     
-                    // Custom option
-                    Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
-                    
+                    // Custom option                    
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
