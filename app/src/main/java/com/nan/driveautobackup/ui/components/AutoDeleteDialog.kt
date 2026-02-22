@@ -358,46 +358,58 @@ fun AutoDeleteDialog(
     
     // ============ CONFIRMATION DIALOG FOR "APPLY TO PREVIOUS" ============
     if (showApplyPreviousConfirm) {
-        AlertDialog(
-            onDismissRequest = { showApplyPreviousConfirm = false },
-            containerColor = Card,
-            shape = RoundedCornerShape(8.dp),
-            title = {
-                Text(
-                    text = "⚠️ ${AppStrings.autoDeleteApplyPreviousConfirmTitle}",
-                    fontWeight = FontWeight.Bold,
-                    color = Foreground
-                )
-            },
-            text = {
-                Text(
-                    text = AppStrings.autoDeleteApplyPreviousConfirmMessage,
-                    color = MutedForeground,
-                    fontSize = dimens.subtitleSize,
-                    lineHeight = dimens.subtitleLineHeight
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        applyToPrevious = true
-                        showApplyPreviousConfirm = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Destructive),
-                    shape = RoundedCornerShape(8.dp)
+        Dialog(onDismissRequest = { showApplyPreviousConfirm = false }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(dimens.dialogPadding),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = Card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(dimens.dialogPaddingInner)
                 ) {
-                    Text(AppStrings.autoDeleteApplyPreviousConfirmButton, color = androidx.compose.ui.graphics.Color.White)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { showApplyPreviousConfirm = false },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
-                ) {
-                    Text(AppStrings.cancel)
+                    Text(
+                        text = "⚠️ ${AppStrings.autoDeleteApplyPreviousConfirmTitle}",
+                        fontSize = dimens.dialogTitleSize,
+                        fontWeight = FontWeight.Bold,
+                        color = Foreground
+                    )
+                    Text(
+                        text = AppStrings.autoDeleteApplyPreviousConfirmMessage,
+                        fontSize = dimens.subtitleSize,
+                        lineHeight = dimens.subtitleLineHeight,
+                        color = MutedForeground,
+                        modifier = Modifier.padding(top = 4.dp, bottom = dimens.sectionSpacing)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showApplyPreviousConfirm = false },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                        ) {
+                            Text(AppStrings.cancel, fontSize = dimens.buttonTextSize)
+                        }
+                        Button(
+                            onClick = {
+                                applyToPrevious = true
+                                showApplyPreviousConfirm = false
+                            },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(AppStrings.autoDeleteApplyPreviousConfirmButton, color = androidx.compose.ui.graphics.Color.White, fontSize = dimens.buttonTextSize)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
