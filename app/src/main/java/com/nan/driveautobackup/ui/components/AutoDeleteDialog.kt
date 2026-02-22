@@ -151,12 +151,10 @@ fun AutoDeleteDialog(
                         }
                     }
                     
-                    // Divider before Custom
-                    Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
+
                     
                     // Custom option
                     Row(
-                        modifier = Modifier
                             .fillMaxWidth()
                             .clickable { isCustomMode = true }
                             .padding(vertical = dimens.itemSpacingSmall),
@@ -195,17 +193,24 @@ fun AutoDeleteDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = dimens.iconContainerSize + dimens.iconTextSpacing, top = 8.dp),
+                                .padding(end = dimens.iconContainerSize + dimens.iconTextSpacing),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.End
                         ) {
                             var isFocused by remember { mutableStateOf(false) }
                             BasicTextField(
                                 value = customDays,
                                 onValueChange = { newValue ->
-                                    // Only allow digits, max 3 chars (365)
+                                    // Only allow digits, max 3 chars
                                     val filtered = newValue.filter { c -> c.isDigit() }.take(3)
-                                    customDays = filtered
+                                    // Clamp to max 365 directly
+                                    val finalValue = if (filtered.isNotEmpty()) {
+                                        val asInt = filtered.toIntOrNull() ?: 1
+                                        if (asInt > 365) "365" else filtered
+                                    } else {
+                                        filtered
+                                    }
+                                    customDays = finalValue
                                 },
                                 modifier = Modifier
                                     .width(80.dp)
@@ -214,7 +219,8 @@ fun AutoDeleteDialog(
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 textStyle = LocalTextStyle.current.copy(
                                     fontSize = dimens.subtitleSize,
-                                    color = Foreground
+                                    color = Foreground,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 ),
                                 cursorBrush = SolidColor(Primary),
                                 decorationBox = { innerTextField ->
@@ -226,7 +232,7 @@ fun AutoDeleteDialog(
                                                 shape = RoundedCornerShape(6.dp)
                                             )
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        contentAlignment = Alignment.CenterStart
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         if (customDays.isEmpty()) {
                                             Text(
@@ -240,16 +246,11 @@ fun AutoDeleteDialog(
                                 }
                             )
                             
+                            Spacer(modifier = Modifier.width(8.dp))
+                            
                             Text(
                                 text = AppStrings.daysUnit,
                                 fontSize = dimens.bodySize,
-                                color = MutedForeground
-                            )
-                            
-                            // Range hint
-                            Text(
-                                text = "(1 - 365)",
-                                fontSize = dimens.captionSize,
                                 color = MutedForeground
                             )
                         }
@@ -259,8 +260,6 @@ fun AutoDeleteDialog(
                     // Only show when a non-"Never" option is selected
                     val isAutoDeleteActive = if (isCustomMode) true else selectedAge > 0L
                     if (isAutoDeleteActive) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Divider(color = Border)
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         // Info text
