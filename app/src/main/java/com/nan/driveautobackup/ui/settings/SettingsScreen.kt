@@ -206,14 +206,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    // Kondisi Backup section (inside green area)
-                    Text(
-                        text = AppStrings.backupConditions,
-                        fontSize = dimens.captionSize,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(bottom = dimens.itemSpacing)
-                    )
+
 
                     Card(
                         modifier = Modifier
@@ -249,16 +242,10 @@ fun SettingsScreen(
             }
         }
 
+
+
         // ============ RULES BACKUP SECTION ============
         item {
-            Text(
-                text = AppStrings.backupRules,
-                fontSize = dimens.captionSize,
-                fontWeight = FontWeight.Medium,
-                color = MutedForeground,
-                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
-            )
-
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
@@ -302,21 +289,15 @@ fun SettingsScreen(
             }
         }
 
+
+
         // ============ PENGATURAN HAPUS SECTION ============
         item {
-            Text(
-                text = AppStrings.deleteSettings,
-                fontSize = dimens.captionSize,
-                fontWeight = FontWeight.Medium,
-                color = MutedForeground,
-                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
-            )
-
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
-                    .padding(bottom = dimens.itemSpacing),
+                    .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -362,18 +343,15 @@ fun SettingsScreen(
             }
         }
 
+
+
         // ============ LAINNYA SECTION ============
         item {
-            Text(
-                text = AppStrings.others,
-                fontSize = dimens.captionSize,
-                fontWeight = FontWeight.Medium,
-                color = MutedForeground,
-                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(bottom = dimens.itemSpacing)
-            )
-
             Card(
-                modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
+                modifier = Modifier
+                    .padding(horizontal = dimens.screenPaddingHorizontal)
+                    .fillMaxWidth()
+                    .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
