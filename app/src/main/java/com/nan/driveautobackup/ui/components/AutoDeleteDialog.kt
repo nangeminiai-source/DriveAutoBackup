@@ -155,6 +155,7 @@ fun AutoDeleteDialog(
                     
                     // Custom option
                     Row(
+                        modifier = Modifier
                             .fillMaxWidth()
                             .clickable { isCustomMode = true }
                             .padding(vertical = dimens.itemSpacingSmall),
