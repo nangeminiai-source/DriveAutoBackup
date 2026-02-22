@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -194,6 +195,7 @@ private fun AccountMainContent(
     
     // Capture Primary color for drawBehind lambda
     val primaryColor = Primary
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
 
     // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
@@ -208,7 +210,7 @@ private fun AccountMainContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        val greenHeight = 200.dp.toPx()
+                        val greenHeight = (screenHeightDp * 0.25f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(

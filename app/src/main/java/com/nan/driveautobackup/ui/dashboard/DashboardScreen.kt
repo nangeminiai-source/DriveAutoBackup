@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +94,7 @@ fun DashboardContent(
     
     // Capture Primary color for drawBehind lambda
     val primaryColor = Primary
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
 
     // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
@@ -108,7 +110,7 @@ fun DashboardContent(
                     .fillMaxWidth()
                     .drawBehind {
                         // Draw green curved background covering ~55% of this item
-                        val greenHeight = 200.dp.toPx()
+                        val greenHeight = (screenHeightDp * 0.25f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(
