@@ -83,52 +83,65 @@ fun FoldersScreen(
         }
     }
     
-    // Delete Confirmation Dialog
-    folderToDelete?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { folderToDelete = null },
-            containerColor = Card,
-            shape = RoundedCornerShape(8.dp),
-            title = {
-                Text(
-                    text = "Hapus Folder?",
-                    fontWeight = FontWeight.Bold,
-                    color = Foreground
-                )
-            },
-            text = {
-                Text(
-                    text = "Folder \"${folder.name.substringAfterLast("/").substringAfterLast(":")}\" akan dihapus dari daftar backup. File di folder tidak akan dihapus.",
-                    color = MutedForeground,
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.removeFolder(folder, context.contentResolver)
-                        folderToDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Destructive),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text("Hapus", color = Color.White)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { folderToDelete = null },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
-                ) {
-                    Text("Batal")
-                }
-            }
-        )
-    }
-
     // Get responsive dimensions
     val dimens = AppDimens.get()
+
+    // Delete Confirmation Dialog
+    folderToDelete?.let { folder ->
+        Dialog(onDismissRequest = { folderToDelete = null }) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(dimens.dialogPadding),
+                shape = RoundedCornerShape(8.dp),
+                colors = CardDefaults.cardColors(containerColor = Card),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(dimens.dialogPaddingInner)
+                ) {
+                    Text(
+                        text = "Hapus Folder?",
+                        fontSize = dimens.dialogTitleSize,
+                        fontWeight = FontWeight.Bold,
+                        color = Foreground
+                    )
+                    Text(
+                        text = "Folder \"${folder.name.substringAfterLast("/").substringAfterLast(":")}\" akan dihapus dari daftar backup. File di folder tidak akan dihapus.",
+                        fontSize = dimens.subtitleSize,
+                        lineHeight = dimens.subtitleLineHeight,
+                        color = MutedForeground,
+                        modifier = Modifier.padding(top = 4.dp, bottom = dimens.sectionSpacing)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+                    ) {
+                        OutlinedButton(
+                            onClick = { folderToDelete = null },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                        ) {
+                            Text("Batal", fontSize = dimens.buttonTextSize)
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.removeFolder(folder, context.contentResolver)
+                                folderToDelete = null
+                            },
+                            modifier = Modifier.weight(1f).height(dimens.buttonHeight),
+                            colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Hapus", color = Color.White, fontSize = dimens.buttonTextSize)
+                        }
+                    }
+                }
+            }
+        }
+    }
     
     // LazyColumn untuk performa optimal - hanya render item yang visible
     LazyColumn(

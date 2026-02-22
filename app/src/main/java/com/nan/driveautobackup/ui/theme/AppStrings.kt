@@ -485,6 +485,18 @@ object AppStrings {
         else
             "File lama yang sudah melewati batas waktu akan terhapus di backup berikutnya"
     
+    val autoDeleteApplyPreviousConfirmTitle: String
+        get() = if (language == "en") "Warning" else "Peringatan"
+    
+    val autoDeleteApplyPreviousConfirmMessage: String
+        get() = if (language == "en")
+            "Old files that have passed the time limit will be automatically deleted on the next backup.\n\nMake sure your important files are safe in Google Drive."
+        else
+            "File lama yang sudah melewati batas waktu akan otomatis terhapus di backup berikutnya.\n\nPastikan file penting sudah aman di Google Drive."
+    
+    val autoDeleteApplyPreviousConfirmButton: String
+        get() = if (language == "en") "Yes, Apply" else "Ya, Terapkan"
+    
     val autoDeleteNewOnlyInfo: String
         get() = if (language == "en")
             "Auto Delete only applies to files uploaded after this feature is activated"

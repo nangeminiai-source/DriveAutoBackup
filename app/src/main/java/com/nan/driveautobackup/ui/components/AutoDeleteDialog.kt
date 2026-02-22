@@ -69,6 +69,9 @@ fun AutoDeleteDialog(
     // Initialize directly from the saved boolean state
     var applyToPrevious by remember { mutableStateOf(currentApplyPrevious) }
     
+    // Confirmation dialog state for "apply to previous" checkbox
+    var showApplyPreviousConfirm by remember { mutableStateOf(false) }
+    
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -273,13 +276,27 @@ fun AutoDeleteDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { applyToPrevious = !applyToPrevious }
+                                .clickable {
+                                    if (!applyToPrevious) {
+                                        // Turning ON → show confirmation dialog first
+                                        showApplyPreviousConfirm = true
+                                    } else {
+                                        // Turning OFF → no confirmation needed
+                                        applyToPrevious = false
+                                    }
+                                }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = applyToPrevious,
-                                onCheckedChange = { applyToPrevious = it },
+                                onCheckedChange = {
+                                    if (it) {
+                                        showApplyPreviousConfirm = true
+                                    } else {
+                                        applyToPrevious = false
+                                    }
+                                },
                                 colors = CheckboxDefaults.colors(
                                     checkedColor = Destructive,
                                     uncheckedColor = MutedForeground
@@ -338,5 +355,50 @@ fun AutoDeleteDialog(
                 }
             }
         }
+    }
+    
+    // ============ CONFIRMATION DIALOG FOR "APPLY TO PREVIOUS" ============
+    if (showApplyPreviousConfirm) {
+        AlertDialog(
+            onDismissRequest = { showApplyPreviousConfirm = false },
+            containerColor = Card,
+            shape = RoundedCornerShape(8.dp),
+            title = {
+                Text(
+                    text = "⚠️ ${AppStrings.autoDeleteApplyPreviousConfirmTitle}",
+                    fontWeight = FontWeight.Bold,
+                    color = Foreground
+                )
+            },
+            text = {
+                Text(
+                    text = AppStrings.autoDeleteApplyPreviousConfirmMessage,
+                    color = MutedForeground,
+                    fontSize = dimens.subtitleSize,
+                    lineHeight = dimens.subtitleLineHeight
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        applyToPrevious = true
+                        showApplyPreviousConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Destructive),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(AppStrings.autoDeleteApplyPreviousConfirmButton, color = androidx.compose.ui.graphics.Color.White)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showApplyPreviousConfirm = false },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
+                ) {
+                    Text(AppStrings.cancel)
+                }
+            }
+        )
     }
 }

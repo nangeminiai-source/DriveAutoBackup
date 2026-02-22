@@ -28,6 +28,13 @@ class FoldersViewModel @Inject constructor(
     private val _validUris = MutableStateFlow<Set<String>>(emptySet())
     val validUris: StateFlow<Set<String>> = _validUris.asStateFlow()
 
+    init {
+        // Pre-populate with current permissions immediately (synchronous, ~0ms)
+        // This prevents the red alert from flickering on first render
+        val uris = context.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
+        _validUris.value = uris
+    }
+
     fun refreshPermissions(contentResolver: ContentResolver) {
         val uris = contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
         _validUris.value = uris
