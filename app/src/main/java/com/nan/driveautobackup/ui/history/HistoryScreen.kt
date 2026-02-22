@@ -113,7 +113,7 @@ fun HistoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        val greenHeight = (screenHeightDp * 0.25f).toPx()
+                        val greenHeight = (screenHeightDp * 0.17f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(
