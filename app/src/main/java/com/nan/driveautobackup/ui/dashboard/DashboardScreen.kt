@@ -585,7 +585,6 @@ fun DashboardContent(
                 }
             }
         }
-        }
     }
 }
 
