@@ -151,7 +151,7 @@ fun AutoDeleteDialog(
                         }
                     }
                     
-
+                    Divider(color = Border, modifier = Modifier.padding(start = dimens.iconContainerSize))
                     
                     // Custom option
                     Row(
@@ -194,7 +194,7 @@ fun AutoDeleteDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(end = dimens.iconContainerSize + dimens.iconTextSpacing),
+                                .padding(top = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End
                         ) {
