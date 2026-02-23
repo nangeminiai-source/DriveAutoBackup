@@ -110,7 +110,7 @@ fun DashboardContent(
                     .fillMaxWidth()
                     .drawBehind {
                         // Draw green curved background covering ~55% of this item
-                        val greenHeight = (screenHeightDp * 0.19f).toPx()
+                        val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(
