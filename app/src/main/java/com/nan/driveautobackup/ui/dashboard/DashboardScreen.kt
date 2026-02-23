@@ -170,6 +170,7 @@ fun DashboardContent(
                             .padding(bottom = dimens.sectionSpacing),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = CardShape,
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -266,6 +267,7 @@ fun DashboardContent(
                     modifier = Modifier.weight(1f),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -303,6 +305,7 @@ fun DashboardContent(
                     modifier = Modifier.weight(1f),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -416,6 +419,7 @@ fun DashboardContent(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
