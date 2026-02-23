@@ -495,7 +495,7 @@ object AppStrings {
             "File lama yang sudah melewati batas waktu akan otomatis terhapus di backup berikutnya.\n\nPastikan file penting sudah aman di Google Drive."
     
     val autoDeleteApplyPreviousConfirmButton: String
-        get() = if (language == "en") "Yes, Apply" else "Ya, Terapkan"
+        get() = if (language == "en") "Apply" else "Terapkan"
     
     val autoDeleteNewOnlyInfo: String
         get() = if (language == "en")
