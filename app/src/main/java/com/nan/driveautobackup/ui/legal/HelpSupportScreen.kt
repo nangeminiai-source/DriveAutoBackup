@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,26 +92,37 @@ fun HelpSupportScreen(
         )
     )
 
+    val listState = rememberLazyListState()
+    
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.helpSupport,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card,
+            isScrolled = isScrolled
         )
         
         val dimens = AppDimens.get()
         
         // Scrollable content
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
                 end = dimens.screenPaddingHorizontal,
-                top = dimens.itemSpacingSmall,
+                top = 24.dp,
                 bottom = dimens.screenPaddingBottom
             )
         ) {

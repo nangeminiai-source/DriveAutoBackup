@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.ui.theme.*
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 /**
  * Halaman Keamanan & Privasi - Full Screen
@@ -29,15 +32,23 @@ fun SecurityPrivacyScreen(
 ) {
     val dimens = AppDimens.get()
     
+    val isScrolled by remember {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.securityPrivacyTitle,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card,
+            isScrolled = isScrolled
         )
         
         // Scrollable content

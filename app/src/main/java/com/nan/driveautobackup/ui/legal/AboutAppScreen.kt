@@ -12,6 +12,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,15 +41,23 @@ fun AboutAppScreen(
     val context = LocalContext.current
     val dimens = AppDimens.get()
 
+    val isScrolled by remember {
+        derivedStateOf {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.aboutAppTitle,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card,
+            isScrolled = isScrolled
         )
         
         // Scrollable content
@@ -56,7 +67,7 @@ fun AboutAppScreen(
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
                 end = dimens.screenPaddingHorizontal,
-                top = dimens.itemSpacingSmall,
+                top = 24.dp,
                 bottom = dimens.screenPaddingBottom
             )
         ) {

@@ -7,8 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -32,24 +33,35 @@ fun NotificationSettingsScreen(
 ) {
     val dimens = AppDimens.get()
     
+    val listState = rememberLazyListState()
+    
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.notificationSettingsTitle,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card,
+            isScrolled = isScrolled
         )
         
         // Scrollable content
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
                 end = dimens.screenPaddingHorizontal,
-                top = dimens.itemSpacingSmall,
+                top = 24.dp,
                 bottom = dimens.screenPaddingBottom
             )
         ) {
