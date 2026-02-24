@@ -26,7 +26,8 @@ fun StickyLegalHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = Background
+    backgroundColor: Color = Background,
+    isScrolled: Boolean = false
 ) {
     val dimens = AppDimens.get()
     
@@ -66,9 +67,9 @@ fun StickyLegalHeader(
             )
         }
         
-        // Add a subtle bottom border ONLY when background is white (Card)
-        // so it doesn't blend completely with the scrollable content below
-        if (backgroundColor == Card) {
+        // Add a subtle bottom border ONLY when background is white (Card) AND the list is scrolled
+        // so it doesn't blend completely with the scrollable content below, creating a seamless feel when at the top
+        if (backgroundColor == Card && isScrolled) {
             Divider(
                 color = Border,
                 thickness = 0.5.dp,

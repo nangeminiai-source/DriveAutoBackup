@@ -11,6 +11,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.ui.theme.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 /**
  * Halaman Syarat & Ketentuan (Terms of Service) - Full Screen
@@ -21,6 +25,13 @@ fun TermsOfServiceScreen(
     onBack: () -> Unit
 ) {
     val dimens = AppDimens.get()
+    val listState = rememberLazyListState()
+    
+    val isScrolled by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+        }
+    }
     
     Column(
         modifier = Modifier
@@ -31,11 +42,13 @@ fun TermsOfServiceScreen(
         StickyLegalHeader(
             title = AppStrings.termsOfServiceTitle,
             onBack = onBack,
-            backgroundColor = Card
+            backgroundColor = Card,
+            isScrolled = isScrolled
         )
         
         // Scrollable content
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
