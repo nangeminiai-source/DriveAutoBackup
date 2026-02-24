@@ -559,6 +559,7 @@ fun DashboardContent(
                         modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = if (logsCount == 1) 8.dp else 0.dp, bottomEnd = if (logsCount == 1) 8.dp else 0.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column {
@@ -576,6 +577,7 @@ fun DashboardContent(
                         modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = if (isLast) 8.dp else 0.dp, bottomEnd = if (isLast) 8.dp else 0.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column {
@@ -620,6 +622,7 @@ fun FolderCard(folder: BackupFolder) {
             .padding(bottom = dimens.itemSpacing),
         colors = CardDefaults.cardColors(containerColor = Card),
         shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
