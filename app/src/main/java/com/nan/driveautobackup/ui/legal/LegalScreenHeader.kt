@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,51 +33,46 @@ fun StickyLegalHeader(
 ) {
     val dimens = AppDimens.get()
     
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
+    val shadowElevation = if (backgroundColor == Card && isScrolled) 4.dp else 0.dp
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = shadowElevation,
+                spotColor = Border, // Gunakan warna Border (abu-abu) agar shadow tidak terlalu pekat/hitam
+                ambientColor = Border
+            )
+            .background(backgroundColor)
+            .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Back button
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(backgroundColor)
-                .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
-            verticalAlignment = Alignment.CenterVertically
+                .size(dimens.iconContainerSize)
+                .clip(CircleShape)
+                .background(Muted)
+                .clickable { onBack() },
+            contentAlignment = Alignment.Center
         ) {
-            // Back button
-            Box(
-                modifier = Modifier
-                    .size(dimens.iconContainerSize)
-                    .clip(CircleShape)
-                    .background(Muted)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Kembali",
-                    tint = Foreground,
-                    modifier = Modifier.size(dimens.iconSize)
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(dimens.sectionSpacing))
-            
-            // Title
-            Text(
-                text = title,
-                fontSize = dimens.sectionHeaderSize,
-                fontWeight = FontWeight.Bold,
-                color = Foreground
+            Icon(
+                imageVector = Icons.Default.ArrowBack,
+                contentDescription = "Kembali",
+                tint = Foreground,
+                modifier = Modifier.size(dimens.iconSize)
             )
         }
         
-        // Add a subtle bottom border ONLY when background is white (Card) AND the list is scrolled
-        // so it doesn't blend completely with the scrollable content below, creating a seamless feel when at the top
-        if (backgroundColor == Card && isScrolled) {
-            Divider(
-                color = Border,
-                thickness = 0.5.dp,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        Spacer(modifier = Modifier.width(dimens.sectionSpacing))
+        
+        // Title
+        Text(
+            text = title,
+            fontSize = dimens.sectionHeaderSize,
+            fontWeight = FontWeight.Bold,
+            color = Foreground
+        )
     }
 }
 
