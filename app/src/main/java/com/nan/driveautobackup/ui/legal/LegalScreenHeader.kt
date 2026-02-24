@@ -30,39 +30,51 @@ fun StickyLegalHeader(
 ) {
     val dimens = AppDimens.get()
     
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(backgroundColor)
-            .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Back button
-        Box(
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(dimens.iconContainerSize)
-                .clip(CircleShape)
-                .background(Muted)
-                .clickable { onBack() },
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .background(backgroundColor)
+                .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Kembali",
-                tint = Foreground,
-                modifier = Modifier.size(dimens.iconSize)
+            // Back button
+            Box(
+                modifier = Modifier
+                    .size(dimens.iconContainerSize)
+                    .clip(CircleShape)
+                    .background(Muted)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = Foreground,
+                    modifier = Modifier.size(dimens.iconSize)
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(dimens.sectionSpacing))
+            
+            // Title
+            Text(
+                text = title,
+                fontSize = dimens.sectionHeaderSize,
+                fontWeight = FontWeight.Bold,
+                color = Foreground
             )
         }
         
-        Spacer(modifier = Modifier.width(dimens.sectionSpacing))
-        
-        // Title
-        Text(
-            text = title,
-            fontSize = dimens.sectionHeaderSize,
-            fontWeight = FontWeight.Bold,
-            color = Foreground
-        )
+        // Add a subtle bottom border ONLY when background is white (Card)
+        // so it doesn't blend completely with the scrollable content below
+        if (backgroundColor == Card) {
+            Divider(
+                color = Border,
+                thickness = 0.5.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
