@@ -12,11 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.ui.theme.*
 
@@ -29,47 +27,53 @@ fun StickyLegalHeader(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = Background,
-    isScrolled: Boolean = false
+    backgroundColor: Color = Background
 ) {
     val dimens = AppDimens.get()
-    
-    val shadowElevation = if (backgroundColor == Card && isScrolled) 8.dp else 0.dp
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .zIndex(1f)
-            .shadow(elevation = shadowElevation)
             .background(backgroundColor)
-            .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Back button
-        Box(
+        Row(
             modifier = Modifier
-                .size(dimens.iconContainerSize)
-                .clip(CircleShape)
-                .background(Muted)
-                .clickable { onBack() },
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Kembali",
-                tint = Foreground,
-                modifier = Modifier.size(dimens.iconSize)
+            // Back button
+            Box(
+                modifier = Modifier
+                    .size(dimens.iconContainerSize)
+                    .clip(CircleShape)
+                    .background(Muted)
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = Foreground,
+                    modifier = Modifier.size(dimens.iconSize)
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(dimens.sectionSpacing))
+            
+            // Title
+            Text(
+                text = title,
+                fontSize = dimens.sectionHeaderSize,
+                fontWeight = FontWeight.Bold,
+                color = Foreground
             )
         }
         
-        Spacer(modifier = Modifier.width(dimens.sectionSpacing))
-        
-        // Title
-        Text(
-            text = title,
-            fontSize = dimens.sectionHeaderSize,
-            fontWeight = FontWeight.Bold,
-            color = Foreground
+        // Permanent subtle border
+        Divider(
+            color = Border,
+            thickness = 0.5.dp
         )
     }
 }

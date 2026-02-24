@@ -34,12 +34,6 @@ fun NotificationSettingsScreen(
     val dimens = AppDimens.get()
     
     val listState = rememberLazyListState()
-    
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -50,8 +44,7 @@ fun NotificationSettingsScreen(
         StickyLegalHeader(
             title = AppStrings.notificationSettingsTitle,
             onBack = onBack,
-            backgroundColor = Card,
-            isScrolled = isScrolled
+            backgroundColor = Card
         )
         
         // Scrollable content

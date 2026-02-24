@@ -93,12 +93,6 @@ fun HelpSupportScreen(
     )
 
     val listState = rememberLazyListState()
-    
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -109,8 +103,7 @@ fun HelpSupportScreen(
         StickyLegalHeader(
             title = AppStrings.helpSupport,
             onBack = onBack,
-            backgroundColor = Card,
-            isScrolled = isScrolled
+            backgroundColor = Card
         )
         
         val dimens = AppDimens.get()

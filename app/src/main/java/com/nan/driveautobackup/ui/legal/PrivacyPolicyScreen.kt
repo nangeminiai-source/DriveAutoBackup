@@ -27,12 +27,6 @@ fun PrivacyPolicyScreen(
     val dimens = AppDimens.get()
     val listState = rememberLazyListState()
     
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
-    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -42,8 +36,7 @@ fun PrivacyPolicyScreen(
         StickyLegalHeader(
             title = AppStrings.privacyPolicyTitle,
             onBack = onBack,
-            backgroundColor = Card,
-            isScrolled = isScrolled
+            backgroundColor = Card
         )
         
         // Scrollable content

@@ -41,12 +41,6 @@ fun AboutAppScreen(
     val context = LocalContext.current
     val dimens = AppDimens.get()
 
-    val isScrolled by remember {
-        derivedStateOf {
-            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -56,8 +50,7 @@ fun AboutAppScreen(
         StickyLegalHeader(
             title = AppStrings.aboutAppTitle,
             onBack = onBack,
-            backgroundColor = Card,
-            isScrolled = isScrolled
+            backgroundColor = Card
         )
         
         // Scrollable content

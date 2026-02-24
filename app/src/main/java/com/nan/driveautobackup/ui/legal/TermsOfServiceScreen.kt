@@ -27,12 +27,6 @@ fun TermsOfServiceScreen(
     val dimens = AppDimens.get()
     val listState = rememberLazyListState()
     
-    val isScrolled by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
-        }
-    }
-    
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -42,8 +36,7 @@ fun TermsOfServiceScreen(
         StickyLegalHeader(
             title = AppStrings.termsOfServiceTitle,
             onBack = onBack,
-            backgroundColor = Card,
-            isScrolled = isScrolled
+            backgroundColor = Card
         )
         
         // Scrollable content
