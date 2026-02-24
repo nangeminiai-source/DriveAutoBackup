@@ -50,7 +50,7 @@ fun AboutAppScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Card)
+            .background(Background)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(

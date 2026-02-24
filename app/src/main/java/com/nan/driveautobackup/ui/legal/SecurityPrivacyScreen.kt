@@ -41,7 +41,7 @@ fun SecurityPrivacyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Card)
+            .background(Background)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
@@ -58,7 +58,7 @@ fun SecurityPrivacyScreen(
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
                 end = dimens.screenPaddingHorizontal,
-                top = dimens.itemSpacingSmall,
+                top = 24.dp,
                 bottom = dimens.screenPaddingBottom
             )
         ) {

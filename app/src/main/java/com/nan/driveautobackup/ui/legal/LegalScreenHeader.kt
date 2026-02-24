@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.ui.theme.*
 
@@ -38,6 +39,7 @@ fun StickyLegalHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .zIndex(1f)
             .shadow(elevation = shadowElevation)
             .background(backgroundColor)
             .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
