@@ -25,7 +25,7 @@ fun PrivacyPolicyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
@@ -44,13 +44,11 @@ fun PrivacyPolicyScreen(
             )
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = dimens.sectionSpacing)
                 ) {
-                    Column(modifier = Modifier.padding(dimens.cardPadding)) {
                     
                     // Pendahuluan
                     LegalParagraph(AppStrings.ppIntro1)
@@ -141,7 +139,6 @@ fun PrivacyPolicyScreen(
                         fontWeight = FontWeight.Medium,
                         color = Primary
                     )
-                    }
                 }
             }
         }

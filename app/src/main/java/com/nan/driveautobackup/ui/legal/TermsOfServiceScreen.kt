@@ -25,7 +25,7 @@ fun TermsOfServiceScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(Card)
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
@@ -44,13 +44,11 @@ fun TermsOfServiceScreen(
             )
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = dimens.sectionSpacing)
                 ) {
-                    Column(modifier = Modifier.padding(dimens.cardPadding)) {
                     
                     // Pendahuluan
                     LegalParagraph(AppStrings.tosIntro)
@@ -147,7 +145,6 @@ fun TermsOfServiceScreen(
                         fontWeight = FontWeight.Medium,
                         color = Primary
                     )
-                    }
                 }
             }
         }
