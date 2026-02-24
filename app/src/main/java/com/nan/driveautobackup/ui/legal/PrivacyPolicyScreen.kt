@@ -53,7 +53,7 @@ fun PrivacyPolicyScreen(
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
                 end = dimens.screenPaddingHorizontal,
-                top = dimens.itemSpacingSmall,
+                top = 24.dp,
                 bottom = dimens.screenPaddingBottom
             )
         ) {
