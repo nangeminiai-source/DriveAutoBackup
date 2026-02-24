@@ -30,7 +30,8 @@ fun TermsOfServiceScreen(
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.termsOfServiceTitle,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card
         )
         
         // Scrollable content

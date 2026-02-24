@@ -25,14 +25,15 @@ import com.nan.driveautobackup.ui.theme.*
 fun StickyLegalHeader(
     title: String,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = Background
 ) {
     val dimens = AppDimens.get()
     
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Background)
+            .background(backgroundColor)
             .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {

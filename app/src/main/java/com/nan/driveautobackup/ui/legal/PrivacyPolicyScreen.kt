@@ -30,7 +30,8 @@ fun PrivacyPolicyScreen(
         // Sticky header - always visible
         StickyLegalHeader(
             title = AppStrings.privacyPolicyTitle,
-            onBack = onBack
+            onBack = onBack,
+            backgroundColor = Card
         )
         
         // Scrollable content
