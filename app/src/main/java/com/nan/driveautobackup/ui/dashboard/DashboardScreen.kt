@@ -545,44 +545,21 @@ fun DashboardContent(
             val logsToShow = recentLogs.take(5)
             val logsCount = logsToShow.size
             
-            // Render each activity as separate LazyColumn item for optimal scroll performance
-            items(
-                items = logsToShow,
-                key = { log -> "activity_${log.id}" }
-            ) { log ->
-                val isFirst = logsToShow.firstOrNull()?.id == log.id
-                val isLast = logsToShow.lastOrNull()?.id == log.id
-                
-                // Card wrapper only on first item, content continues through
-                if (isFirst) {
-                    Card(
-                        modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Card),
-                        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = if (logsCount == 1) 8.dp else 0.dp, bottomEnd = if (logsCount == 1) 8.dp else 0.dp),
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column {
+            // Render all recent activities in a single Card to match AccountScreen styling
+            item(key = "activity_list") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = dimens.screenPaddingHorizontal)
+                        .fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Card),
+                    shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column {
+                        logsToShow.forEachIndexed { index, log ->
                             ActivityRowInCard(log = log)
-                            if (!isLast) {
-                                Divider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = Border
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Card),
-                        shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = if (isLast) 8.dp else 0.dp, bottomEnd = if (isLast) 8.dp else 0.dp),
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column {
-                            ActivityRowInCard(log = log)
-                            if (!isLast) {
+                            if (index < logsToShow.lastIndex) {
                                 Divider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                     color = Border
