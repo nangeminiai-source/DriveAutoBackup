@@ -219,6 +219,7 @@ fun FoldersScreen(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
@@ -239,6 +240,7 @@ fun FoldersScreen(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
@@ -388,6 +390,7 @@ fun FolderCard(
             .padding(bottom = dimens.itemSpacing),
         colors = CardDefaults.cardColors(containerColor = Card),
         shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // No elevation for smooth scroll
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {

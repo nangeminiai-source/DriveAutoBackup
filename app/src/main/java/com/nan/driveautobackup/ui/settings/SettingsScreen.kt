@@ -214,6 +214,7 @@ fun SettingsScreen(
                             .padding(bottom = dimens.sectionSpacing),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column {
@@ -253,6 +254,7 @@ fun SettingsScreen(
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {
@@ -300,6 +302,7 @@ fun SettingsScreen(
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 SettingsNavRow(
@@ -354,6 +357,7 @@ fun SettingsScreen(
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
                 shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {

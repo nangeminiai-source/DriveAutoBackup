@@ -165,6 +165,7 @@ fun HistoryScreen(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -176,6 +177,7 @@ fun HistoryScreen(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -187,6 +189,7 @@ fun HistoryScreen(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
                             shape = RoundedCornerShape(8.dp),
+                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -298,6 +301,7 @@ fun ExpandableDateCard(
             .padding(bottom = 8.dp), // Always 8dp gap between groups
         colors = CardDefaults.cardColors(containerColor = Card),
         shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
