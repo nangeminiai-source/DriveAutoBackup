@@ -33,16 +33,12 @@ fun StickyLegalHeader(
 ) {
     val dimens = AppDimens.get()
     
-    val shadowElevation = if (backgroundColor == Card && isScrolled) 4.dp else 0.dp
+    val shadowElevation = if (backgroundColor == Card && isScrolled) 8.dp else 0.dp
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = shadowElevation,
-                spotColor = Border, // Gunakan warna Border (abu-abu) agar shadow tidak terlalu pekat/hitam
-                ambientColor = Border
-            )
+            .shadow(elevation = shadowElevation)
             .background(backgroundColor)
             .padding(horizontal = dimens.screenPaddingHorizontal, vertical = dimens.itemSpacing),
         verticalAlignment = Alignment.CenterVertically
