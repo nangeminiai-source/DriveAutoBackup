@@ -72,6 +72,7 @@ fun AboutAppScreen(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
@@ -132,6 +133,7 @@ fun AboutAppScreen(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -189,6 +191,7 @@ fun AboutAppScreen(
                         .padding(bottom = 16.dp),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column {
@@ -227,6 +230,7 @@ fun AboutAppScreen(
                         .padding(bottom = 16.dp),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {

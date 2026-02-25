@@ -127,6 +127,7 @@ fun HelpSupportScreen(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -156,6 +157,7 @@ fun HelpSupportScreen(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = RoundedCornerShape(8.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -217,7 +219,7 @@ fun HelpSupportScreen(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = PrimaryLight),
+                    colors = CardDefaults.cardColors(containerColor = SuccessLight),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -225,7 +227,7 @@ fun HelpSupportScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_lightning),
                                 contentDescription = null,
-                                tint = Primary,
+                                tint = Success,
                                 modifier = Modifier.size(dimens.iconSize)
                             )
                             Spacer(modifier = Modifier.width(dimens.itemSpacingSmall))
@@ -233,7 +235,7 @@ fun HelpSupportScreen(
                                 text = AppStrings.quickTips,
                                 fontSize = dimens.sectionHeaderSize,
                                 fontWeight = FontWeight.Bold,
-                                color = Primary
+                                color = Success
                             )
                         }
                         

@@ -158,7 +158,7 @@ fun AutoDeleteDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { isCustomMode = true }
-                            .padding(vertical = dimens.itemSpacingSmall),
+                            .padding(top = dimens.itemSpacingSmall, bottom = if (isCustomMode) 0.dp else dimens.itemSpacingSmall),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Radio button
@@ -194,7 +194,7 @@ fun AutoDeleteDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp),
+                                .padding(bottom = dimens.itemSpacingSmall),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End
                         ) {
