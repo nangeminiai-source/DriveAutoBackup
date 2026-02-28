@@ -14,6 +14,7 @@ import com.nan.driveautobackup.data.local.UploadLog
 import com.nan.driveautobackup.data.local.UploadLogDao
 import com.nan.driveautobackup.data.local.UploadStatus
 import com.nan.driveautobackup.data.remote.DriveService
+import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.data.repository.FolderRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -166,7 +167,9 @@ class BackupWorker @AssistedInject constructor(
                 val remoteFolderId = getOrCreateSubFolder(folder.name, rootFolderId) ?: continue
 
                 // ============ RECURSIVE BACKUP ============
-                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled)
+                // Resolve per-folder auto-delete: use folder's custom setting if not global
+                val folderAutoDeleteAge = if (refreshedFolder.useGlobalSettings) autoDeleteAge else (refreshedFolder.autoDeleteAge ?: autoDeleteAge)
+                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, folderAutoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, refreshedFolder)
                 
                 // Check for pause signal (network went down)
                 if (s == -1 && f == -1) {
@@ -200,20 +203,41 @@ class BackupWorker @AssistedInject constructor(
         autoDeleteAge: Long,
         autoDeleteEnabledAt: Long,
         autoDeleteApplyPrevious: Boolean,
-        safetyCheckEnabled: Boolean
+        safetyCheckEnabled: Boolean,
+        backupFolder: BackupFolder? = null
     ): Pair<Int, Int> {
         val fileList = docDir.listFiles()
         var success = 0
         var failed = 0
         
-        // Read filter settings ONCE before the loop (not per-file) for efficiency
-        val filterImages = settingsRepository.getFilterImages()
-        val filterVideos = settingsRepository.getFilterVideos()
-        val filterDocuments = settingsRepository.getFilterDocuments()
-        val filterAudio = settingsRepository.getFilterAudio()
-        val filterOthers = settingsRepository.getFilterOthers()
-        val minFileSize = settingsRepository.getMinFileSize()
-        val maxFileSize = settingsRepository.getMaxFileSize()
+        // Read filter settings: per-folder if custom, global if global mode
+        val filterImages: Boolean
+        val filterVideos: Boolean
+        val filterDocuments: Boolean
+        val filterAudio: Boolean
+        val filterOthers: Boolean
+        val minFileSize: Long
+        val maxFileSize: Long
+        
+        if (backupFolder != null && !backupFolder.useGlobalSettings) {
+            // Per-folder custom settings (fallback to global if null)
+            filterImages = backupFolder.filterImages ?: settingsRepository.getFilterImages()
+            filterVideos = backupFolder.filterVideos ?: settingsRepository.getFilterVideos()
+            filterDocuments = backupFolder.filterDocuments ?: settingsRepository.getFilterDocuments()
+            filterAudio = backupFolder.filterAudio ?: settingsRepository.getFilterAudio()
+            filterOthers = backupFolder.filterOthers ?: settingsRepository.getFilterOthers()
+            minFileSize = backupFolder.minFileSize ?: settingsRepository.getMinFileSize()
+            maxFileSize = backupFolder.maxFileSize ?: settingsRepository.getMaxFileSize()
+        } else {
+            // Global settings (existing behavior)
+            filterImages = settingsRepository.getFilterImages()
+            filterVideos = settingsRepository.getFilterVideos()
+            filterDocuments = settingsRepository.getFilterDocuments()
+            filterAudio = settingsRepository.getFilterAudio()
+            filterOthers = settingsRepository.getFilterOthers()
+            minFileSize = settingsRepository.getMinFileSize()
+            maxFileSize = settingsRepository.getMaxFileSize()
+        }
         
         // Cache for Drive files in this folder (lazy loaded)
         var driveFilesCache: Map<String, DriveService.DriveFileInfo>? = null
@@ -229,8 +253,8 @@ class BackupWorker @AssistedInject constructor(
                 // Create corresponding folder in Drive
                 val subFolderId = getOrCreateSubFolder(itemName, remoteFolderId)
                 if (subFolderId != null) {
-                    // Recursively process subfolder
-                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled)
+                    // Recursively process subfolder (pass backupFolder for per-folder settings)
+                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, backupFolder)
                     success += s
                     failed += f
                 }
@@ -406,22 +430,28 @@ class BackupWorker @AssistedInject constructor(
                                         // Re-open stream since the previous one was consumed
                                         val freshStream = applicationContext.contentResolver.openInputStream(item.uri)
                                         if (freshStream != null) {
-                                            val sessionUri = driveService.initResumableSession(
-                                                fileName, mimeType, fileSize, remoteFolderId
-                                            )
-                                            if (sessionUri != null) {
-                                                // Save new session
-                                                resumeSessionDao.upsert(ResumeSession(
-                                                    filePath = filePath, sessionUri = sessionUri,
-                                                    fileName = fileName, mimeType = mimeType,
-                                                    fileSize = fileSize, parentFolderId = remoteFolderId
-                                                ))
-                                                val result = driveService.resumeUpload(
-                                                    sessionUri, freshStream, fileSize, progressCallback
+                                            try {
+                                                val sessionUri = driveService.initResumableSession(
+                                                    fileName, mimeType, fileSize, remoteFolderId
                                                 )
-                                                if (result != null) resumeSessionDao.deleteByPath(filePath)
-                                                result
-                                            } else null
+                                                if (sessionUri != null) {
+                                                    // Save new session
+                                                    resumeSessionDao.upsert(ResumeSession(
+                                                        filePath = filePath, sessionUri = sessionUri,
+                                                        fileName = fileName, mimeType = mimeType,
+                                                        fileSize = fileSize, parentFolderId = remoteFolderId
+                                                    ))
+                                                    val result = driveService.resumeUpload(
+                                                        sessionUri, freshStream, fileSize, progressCallback
+                                                    )
+                                                    if (result != null) resumeSessionDao.deleteByPath(filePath)
+                                                    result
+                                                } else null
+                                            } finally {
+                                                // Close freshStream to prevent file descriptor leak
+                                                // (resumeUpload also closes it internally, but double-close is safe)
+                                                try { freshStream.close() } catch (_: Exception) { }
+                                            }
                                         } else null
                                     }
                                 } else {

@@ -7,7 +7,7 @@ import java.util.Date
 
 @Database(
     entities = [BackupFolder::class, UploadLog::class, FolderCache::class, ResumeSession::class], 
-    version = 5, 
+    version = 6, 
     exportSchema = false
 )
 @TypeConverters(Converters::class)

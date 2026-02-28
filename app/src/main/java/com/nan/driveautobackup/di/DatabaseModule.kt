@@ -27,9 +27,24 @@ object DatabaseModule {
             AppDatabase::class.java,
             Constants.DATABASE_NAME
         )
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .fallbackToDestructiveMigration() // Clear DB on schema change (fallback if migration fails)
             .build()
+    }
+    
+    // Migration: Add per-folder settings columns for custom file type, size, and auto-delete
+    private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN useGlobalSettings INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN filterImages INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN filterVideos INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN filterDocuments INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN filterAudio INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN filterOthers INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN minFileSize INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN maxFileSize INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN autoDeleteAge INTEGER DEFAULT NULL")
+        }
     }
     
     // Migration: Add createdAt column to backup_folders for stable ordering

@@ -46,7 +46,8 @@ import com.nan.driveautobackup.ui.theme.*
 @Composable
 fun FoldersScreen(
     viewModel: FoldersViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenFolderSettings: (BackupFolder) -> Unit = {}
 ) {
     val folders by viewModel.folders.collectAsState()
     val context = LocalContext.current
@@ -303,7 +304,8 @@ fun FoldersScreen(
                 isValid = isValid,
                 onToggle = { viewModel.toggleFolder(folder) },
                 onRefresh = { viewModel.refreshFolder(folder) },
-                onDelete = { folderToDelete = folder }
+                onDelete = { folderToDelete = folder },
+                onSettings = { onOpenFolderSettings(folder) }
             )
             }
         }
@@ -345,9 +347,11 @@ fun FolderCard(
     isValid: Boolean,
     onToggle: () -> Unit,
     onRefresh: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onSettings: () -> Unit = {}
 ) {
     val dimens = AppDimens.get()
+    var showMenu by remember { mutableStateOf(false) }
     
     // Cached icon styling - only recalculate when folder name changes
     val (iconBg, iconTint, iconRes) = remember(folder.name) {
@@ -387,7 +391,8 @@ fun FolderCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = dimens.itemSpacing),
+            .padding(bottom = dimens.itemSpacing)
+            .clickable { onSettings() },
         colors = CardDefaults.cardColors(containerColor = Card),
         shape = RoundedCornerShape(8.dp),
         border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
@@ -434,6 +439,59 @@ fun FolderCard(
                     checked = if (isValid) folder.isEnabled else false,
                     onCheckedChange = { if (isValid) onToggle() }
                 )
+                // 3-dot menu
+                Box {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_more),
+                        contentDescription = "Menu",
+                        tint = MutedForeground,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clickable { showMenu = true }
+                    )
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        modifier = Modifier.background(Card)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(AppStrings.settings, color = Foreground) },
+                            onClick = { showMenu = false; onSettings() },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_settings),
+                                    contentDescription = null,
+                                    tint = MutedForeground,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(AppStrings.refresh, color = Foreground) },
+                            onClick = { showMenu = false; onRefresh() },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_refresh),
+                                    contentDescription = null,
+                                    tint = MutedForeground,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(AppStrings.delete, color = Destructive) },
+                            onClick = { showMenu = false; onDelete() },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_trash),
+                                    contentDescription = null,
+                                    tint = Destructive,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -460,7 +518,6 @@ fun FolderCard(
             // Stats row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Show "Menghitung..." with animated dots if calculating (-1)
@@ -490,26 +547,16 @@ fun FolderCard(
                         color = MutedForeground
                     )
                 }
-                Row {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_refresh),
-                        contentDescription = "Refresh",
-                        tint = Primary,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable { onRefresh() }
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_trash),
-                        contentDescription = "Delete",
-                        tint = Destructive,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clickable { onDelete() }
-                    )
-                }
             }
+            
+            // Settings summary chip
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (folder.useGlobalSettings) "📋 ${AppStrings.globalSettingsLabel}" else "⚙️ ${AppStrings.customSettings}",
+                fontSize = dimens.captionSize,
+                color = if (folder.useGlobalSettings) MutedForeground else Primary,
+                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium
+            )
         }
     }
 }

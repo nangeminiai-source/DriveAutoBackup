@@ -12,7 +12,17 @@ data class BackupFolder(
     val totalFiles: Int = 0,
     val totalSize: Long = 0,
     val lastScanTime: Long = 0,
-    val createdAt: Long = System.currentTimeMillis() // For stable ordering - newest first
+    val createdAt: Long = System.currentTimeMillis(), // For stable ordering - newest first
+    // Per-folder settings (null = use global from Settings page)
+    val useGlobalSettings: Boolean = true,
+    val filterImages: Boolean? = null,
+    val filterVideos: Boolean? = null,
+    val filterDocuments: Boolean? = null,
+    val filterAudio: Boolean? = null,
+    val filterOthers: Boolean? = null,
+    val minFileSize: Long? = null,
+    val maxFileSize: Long? = null,
+    val autoDeleteAge: Long? = null
 )
 
 @Entity(

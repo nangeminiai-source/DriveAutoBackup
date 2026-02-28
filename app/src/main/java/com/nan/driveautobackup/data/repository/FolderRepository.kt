@@ -11,6 +11,7 @@ interface FolderRepository {
     suspend fun addFolder(folder: BackupFolder)
     suspend fun deleteFolder(folder: BackupFolder)
     suspend fun toggleFolder(folder: BackupFolder)
+    suspend fun updateFolderSettings(folder: BackupFolder)
 }
 
 @Singleton
@@ -32,5 +33,9 @@ class FolderRepositoryImpl @Inject constructor(
 
     override suspend fun toggleFolder(folder: BackupFolder) {
         folderDao.updateFolder(folder.copy(isEnabled = !folder.isEnabled))
+    }
+    
+    override suspend fun updateFolderSettings(folder: BackupFolder) {
+        folderDao.updateFolder(folder)
     }
 }

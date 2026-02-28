@@ -19,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class FoldersViewModel @Inject constructor(
     private val folderRepository: FolderRepository,
+    val settingsRepository: com.nan.driveautobackup.data.repository.SettingsRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
@@ -122,9 +123,10 @@ class FoldersViewModel @Inject constructor(
         viewModelScope.launch {
             folderRepository.deleteFolder(folder)
             try {
-                // Release permission (optional, but good practice if not needed anymore)
-                // contentResolver.releasePersistableUriPermission(Uri.parse(folder.uriString), ...)
-                // Note: Keeping it safe in case user re-adds might be better, but freeing is cleaner.
+                // Release SAF permission (prevents permission accumulation toward Android's ~128 limit)
+                val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                contentResolver.releasePersistableUriPermission(Uri.parse(folder.uriString), takeFlags)
             } catch (e: Exception) {
                 // Ignore if permission already lost
             }
@@ -134,6 +136,12 @@ class FoldersViewModel @Inject constructor(
     fun toggleFolder(folder: BackupFolder) {
         viewModelScope.launch {
             folderRepository.toggleFolder(folder)
+        }
+    }
+    
+    fun updateFolderSettings(folder: BackupFolder) {
+        viewModelScope.launch {
+            folderRepository.updateFolderSettings(folder)
         }
     }
     

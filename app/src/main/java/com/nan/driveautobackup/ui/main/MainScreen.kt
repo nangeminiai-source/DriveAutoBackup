@@ -35,6 +35,8 @@ import com.nan.driveautobackup.ui.account.AccountScreen
 import androidx.compose.ui.graphics.Color
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
+import com.nan.driveautobackup.ui.folders.FolderSettingsScreen
+import com.nan.driveautobackup.data.local.BackupFolder
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyListState
@@ -118,6 +120,9 @@ fun MainScreen(
 ) {
     // ============ LEGAL SCREEN OVERLAY STACK ============
     var legalScreenStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    
+    // Track which folder is being configured
+    var selectedFolderForSettings by remember { mutableStateOf<BackupFolder?>(null) }
     
     // Scroll states hoisted outside AnimatedContent to survive screen recreation
     val securityPrivacyScrollState = remember { LazyListState() }
@@ -229,7 +234,11 @@ fun MainScreen(
                 )
                 1 -> FoldersScreen(
                     viewModel = foldersViewModel,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    onOpenFolderSettings = { folder ->
+                        selectedFolderForSettings = folder
+                        legalScreenStack = listOf("folder_settings")
+                    }
                 )
                 2 -> SettingsScreen(
                     viewModel = settingsViewModel,
@@ -326,6 +335,17 @@ fun MainScreen(
                     "terms_of_service" -> TermsOfServiceScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
                     )
+                    "folder_settings" -> selectedFolderForSettings?.let { folder ->
+                        FolderSettingsScreen(
+                            folder = folder,
+                            settingsRepository = foldersViewModel.settingsRepository,
+                            onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                            onSave = { updatedFolder ->
+                                foldersViewModel.updateFolderSettings(updatedFolder)
+                                selectedFolderForSettings = null
+                            }
+                        )
+                    }
                 }
             }
         }

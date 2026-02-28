@@ -1365,4 +1365,29 @@ object AppStrings {
     fun notifCompleteWithErrorText(success: Int, failed: Int): String =
         if (language == "en") "$success succeeded, $failed failed"
         else "$success sukses, $failed gagal"
+    
+    // ============ FOLDER SETTINGS ============
+    val folderSettings: String
+        get() = if (language == "en") "Folder Settings" else "Pengaturan Folder"
+    
+    val useGlobalSettings: String
+        get() = if (language == "en") "Use Global Settings" else "Gunakan Pengaturan Global"
+    
+    val useGlobalSettingsDesc: String
+        get() = if (language == "en") "When enabled, this folder uses settings from the Settings page" else "Jika aktif, folder ini menggunakan pengaturan dari halaman Pengaturan"
+    
+    val customSettings: String
+        get() = if (language == "en") "Custom" else "Kustom"
+    
+    val globalSettingsLabel: String
+        get() = if (language == "en") "Global settings" else "Pengaturan global"
+    
+    val settings: String
+        get() = if (language == "en") "Settings" else "Pengaturan"
+    
+    val refresh: String
+        get() = if (language == "en") "Refresh" else "Perbarui"
+    
+    val delete: String
+        get() = if (language == "en") "Delete" else "Hapus"
 }
