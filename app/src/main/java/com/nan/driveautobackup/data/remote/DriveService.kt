@@ -86,10 +86,11 @@ class DriveService @Inject constructor(
 
     suspend fun searchFolderSafe(name: String, parentId: String? = null): FolderSearchResult = withContext(Dispatchers.IO) {
         val service = getDriveService() ?: return@withContext FolderSearchResult.Error
+        val safeName = name.replace("'", "\\'")
         val query = if (parentId == null) {
-            "mimeType = 'application/vnd.google-apps.folder' and name = '$name' and trashed = false"
+            "mimeType = 'application/vnd.google-apps.folder' and name = '$safeName' and trashed = false"
         } else {
-            "mimeType = 'application/vnd.google-apps.folder' and name = '$name' and '$parentId' in parents and trashed = false"
+            "mimeType = 'application/vnd.google-apps.folder' and name = '$safeName' and '$parentId' in parents and trashed = false"
         }
 
         try {
@@ -114,10 +115,11 @@ class DriveService @Inject constructor(
     // Legacy function for backward compatibility (deprecated - will be removed)
     suspend fun searchFolder(name: String, parentId: String? = null): String? = withContext(Dispatchers.IO) {
         val service = getDriveService() ?: return@withContext null
+        val safeName = name.replace("'", "\\'")
         val query = if (parentId == null) {
-            "mimeType = 'application/vnd.google-apps.folder' and name = '$name' and trashed = false"
+            "mimeType = 'application/vnd.google-apps.folder' and name = '$safeName' and trashed = false"
         } else {
-            "mimeType = 'application/vnd.google-apps.folder' and name = '$name' and '$parentId' in parents and trashed = false"
+            "mimeType = 'application/vnd.google-apps.folder' and name = '$safeName' and '$parentId' in parents and trashed = false"
         }
 
         try {

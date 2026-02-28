@@ -54,6 +54,9 @@ data class DateGroup(
     val failedCount: Int
 )
 
+// Enum for filter state (language-independent)
+enum class HistoryFilter { ALL, SUCCESS, FAILED }
+
 @Composable
 fun HistoryScreen(
     dashboardViewModel: DashboardViewModel,
@@ -63,7 +66,7 @@ fun HistoryScreen(
     val autoDeleteAge by dashboardViewModel.autoDeleteAge.collectAsState()
     val autoDeleteEnabledAt by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
     val autoDeleteApplyPrevious by dashboardViewModel.autoDeleteApplyPrevious.collectAsState()
-    var selectedFilter by remember { mutableStateOf(AppStrings.all) }
+    var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
     
     // Track which date groups are expanded
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
@@ -76,9 +79,9 @@ fun HistoryScreen(
     // Filter logs
     val filteredLogs = remember(selectedFilter, recentLogs) {
         when (selectedFilter) {
-            AppStrings.success -> recentLogs.filter { it.status == UploadStatus.SUCCESS }
-            AppStrings.failed -> recentLogs.filter { it.status == UploadStatus.FAILED }
-            else -> recentLogs
+            HistoryFilter.SUCCESS -> recentLogs.filter { it.status == UploadStatus.SUCCESS }
+            HistoryFilter.FAILED -> recentLogs.filter { it.status == UploadStatus.FAILED }
+            HistoryFilter.ALL -> recentLogs
         }
     }
     
@@ -211,8 +214,12 @@ fun HistoryScreen(
                     .padding(bottom = dimens.sectionSpacing),
                 horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacingSmall)
             ) {
-                val filters = listOf(AppStrings.all, AppStrings.success, AppStrings.failed)
-                filters.forEach { filter ->
+                val filters = listOf(
+                    HistoryFilter.ALL to AppStrings.all,
+                    HistoryFilter.SUCCESS to AppStrings.success,
+                    HistoryFilter.FAILED to AppStrings.failed
+                )
+                filters.forEach { (filter, label) ->
                     val isSelected = selectedFilter == filter
                     Box(
                         modifier = Modifier
@@ -222,7 +229,7 @@ fun HistoryScreen(
                             .padding(horizontal = dimens.cardPadding, vertical = dimens.itemSpacingSmall)
                     ) {
                         Text(
-                            text = filter,
+                            text = label,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
                             color = if (isSelected) Color.White else MutedForeground,

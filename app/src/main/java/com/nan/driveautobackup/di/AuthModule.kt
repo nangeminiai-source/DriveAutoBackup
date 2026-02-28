@@ -23,7 +23,6 @@ object AuthModule {
     fun provideGoogleSignInClient(@ApplicationContext context: Context): GoogleSignInClient {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
-            .requestEmail()
             .requestScopes(Scope("https://www.googleapis.com/auth/drive.file")) // Explicit string for clarity and safety
             // .requestIdToken(Constants.GOOGLE_CLIENT_ID) // IMPORTANT: For Drive API we need 'Offline Access' usually if using REST, but for Android Client Lib, account object is often enough.
             // However, Drive API V3 often requires the Account object directly. 
