@@ -448,7 +448,9 @@ fun FolderCard(
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
-                        modifier = Modifier.background(Card)
+                        modifier = Modifier
+                            .background(Card)
+                            .sizeIn(minWidth = 180.dp)
                     ) {
                         DropdownMenuItem(
                             text = { Text(AppStrings.settings, color = Foreground) },
