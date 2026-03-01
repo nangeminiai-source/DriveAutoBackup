@@ -553,7 +553,8 @@ fun FolderCard(
                     // Auto delete part
                     val age = folder.autoDeleteAge ?: 0L
                     val deleteText = if (age > 0) {
-                        "🗑 ${AppStrings.autoDeleteDays(age)}"
+                        val days = age / (24 * 60 * 60 * 1000L)
+                        "🗑 ${AppStrings.autoDeleteDays(days)}"
                     } else {
                         "🗑 ${AppStrings.autoDeleteOff}"
                     }
