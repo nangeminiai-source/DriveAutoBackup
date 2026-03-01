@@ -400,10 +400,11 @@ fun FolderCard(
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {
             // Row 1: Icon + Folder name + 3-dot menu (top right)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 // Icon
                 Box(
                     modifier = Modifier
+                        .align(Alignment.CenterVertically)
                         .size(dimens.avatarSize)
                         .clip(RoundedCornerShape(12.dp))
                         .background(iconBg),
@@ -418,7 +419,7 @@ fun FolderCard(
                 }
                 Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
                 // Folder name + path
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).align(Alignment.CenterVertically)) {
                     Text(
                         text = displayName,
                         fontSize = dimens.sectionHeaderSize,
@@ -435,16 +436,19 @@ fun FolderCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // 3-dot menu (top right)
+                // 3-dot menu (top right, large tap area)
                 Box {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_more),
-                        contentDescription = "Menu",
-                        tint = MutedForeground,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clickable { showMenu = true }
-                    )
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_more),
+                            contentDescription = "Menu",
+                            tint = MutedForeground,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
