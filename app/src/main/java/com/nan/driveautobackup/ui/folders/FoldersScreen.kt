@@ -399,6 +399,7 @@ fun FolderCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // No elevation for smooth scroll
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {
+            // Row 1: Icon + Folder name + 3-dot menu (top right)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Icon
                 Box(
@@ -416,7 +417,7 @@ fun FolderCard(
                     )
                 }
                 Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
-                // Info
+                // Folder name + path
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = displayName,
@@ -434,12 +435,7 @@ fun FolderCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // Toggle
-                CustomSwitch(
-                    checked = if (isValid) folder.isEnabled else false,
-                    onCheckedChange = { if (isValid) onToggle() }
-                )
-                // 3-dot menu
+                // 3-dot menu (top right)
                 Box {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_more),
@@ -515,12 +511,23 @@ fun FolderCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Stats row
+            // Row 2: Settings chip
+            Text(
+                text = if (folder.useGlobalSettings) "📋 ${AppStrings.globalSettingsLabel}" else "⚙️ ${AppStrings.customSettings}",
+                fontSize = dimens.captionSize,
+                color = if (folder.useGlobalSettings) MutedForeground else Primary,
+                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium
+            )
+            
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Row 3: Stats + Toggle (bottom right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Show "Menghitung..." with animated dots if calculating (-1)
+                // Stats (left)
                 if (folder.totalFiles == -1) {
                     var dots by remember { mutableStateOf("") }
                     LaunchedEffect(Unit) {
@@ -547,16 +554,12 @@ fun FolderCard(
                         color = MutedForeground
                     )
                 }
+                // Toggle (bottom right)
+                CustomSwitch(
+                    checked = if (isValid) folder.isEnabled else false,
+                    onCheckedChange = { if (isValid) onToggle() }
+                )
             }
-            
-            // Settings summary chip
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (folder.useGlobalSettings) "📋 ${AppStrings.globalSettingsLabel}" else "⚙️ ${AppStrings.customSettings}",
-                fontSize = dimens.captionSize,
-                color = if (folder.useGlobalSettings) MutedForeground else Primary,
-                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium
-            )
         }
     }
 }

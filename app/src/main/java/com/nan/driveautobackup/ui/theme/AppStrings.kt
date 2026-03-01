@@ -1390,4 +1390,7 @@ object AppStrings {
     
     val delete: String
         get() = if (language == "en") "Delete" else "Hapus"
+    
+    val save: String
+        get() = if (language == "en") "Save" else "Simpan"
 }

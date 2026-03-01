@@ -135,29 +135,14 @@ fun FolderSettingsScreen(
         // Sticky header - same as SecurityPrivacyScreen
         StickyLegalHeader(
             title = "$displayName - ${AppStrings.folderSettings}",
-            onBack = {
-                // Save before going back
-                val updated = folder.copy(
-                    useGlobalSettings = useGlobal,
-                    filterImages = if (useGlobal) null else filterImages,
-                    filterVideos = if (useGlobal) null else filterVideos,
-                    filterDocuments = if (useGlobal) null else filterDocuments,
-                    filterAudio = if (useGlobal) null else filterAudio,
-                    filterOthers = if (useGlobal) null else filterOthers,
-                    minFileSize = if (useGlobal) null else minFileSize,
-                    maxFileSize = if (useGlobal) null else maxFileSize,
-                    autoDeleteAge = if (useGlobal) null else autoDeleteAge
-                )
-                onSave(updated)
-                onBack()
-            },
+            onBack = onBack,
             backgroundColor = Card
         )
         
         // Scrollable content
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .padding(
                     horizontal = dimens.screenPaddingHorizontal,
                     vertical = 16.dp
@@ -299,6 +284,41 @@ fun FolderSettingsScreen(
                     }
                 }
             }
+        }
+        
+        // Save button (bottom, always visible)
+        Button(
+            onClick = {
+                val updated = folder.copy(
+                    useGlobalSettings = useGlobal,
+                    filterImages = if (useGlobal) null else filterImages,
+                    filterVideos = if (useGlobal) null else filterVideos,
+                    filterDocuments = if (useGlobal) null else filterDocuments,
+                    filterAudio = if (useGlobal) null else filterAudio,
+                    filterOthers = if (useGlobal) null else filterOthers,
+                    minFileSize = if (useGlobal) null else minFileSize,
+                    maxFileSize = if (useGlobal) null else maxFileSize,
+                    autoDeleteAge = if (useGlobal) null else autoDeleteAge
+                )
+                onSave(updated)
+                onBack()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = dimens.screenPaddingHorizontal,
+                    vertical = 16.dp
+                ),
+            colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = AppStrings.save,
+                fontSize = dimens.bodySize,
+                fontWeight = FontWeight.SemiBold,
+                color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
         }
     }
 }
