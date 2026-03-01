@@ -513,12 +513,62 @@ fun FolderCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Row 2: Settings chip
+            // Row 2: Settings summary
+            val settingsSummary = remember(
+                folder.useGlobalSettings, folder.filterImages, folder.filterVideos,
+                folder.filterDocuments, folder.filterAudio, folder.filterOthers,
+                folder.minFileSize, folder.maxFileSize, folder.autoDeleteAge
+            ) {
+                if (folder.useGlobalSettings) {
+                    "📋 ${AppStrings.globalSettingsLabel}"
+                } else {
+                    val parts = mutableListOf<String>()
+                    
+                    // File type part
+                    val types = listOfNotNull(
+                        if (folder.filterImages != false) AppStrings.images else null,
+                        if (folder.filterVideos != false) AppStrings.videos else null,
+                        if (folder.filterDocuments != false) AppStrings.documents else null,
+                        if (folder.filterAudio != false) AppStrings.audio else null,
+                        if (folder.filterOthers != false) AppStrings.othersFiles else null
+                    )
+                    val typeText = when (types.size) {
+                        5 -> "📷 ${AppStrings.allTypes}"
+                        1 -> "📷 ${types.first()}"
+                        else -> "📷 ${AppStrings.typesCount(types.size)}"
+                    }
+                    parts.add(typeText)
+                    
+                    // Size part
+                    val min = folder.minFileSize ?: 0L
+                    val max = folder.maxFileSize ?: 0L
+                    val sizeText = when {
+                        min > 0 && max > 0 -> "${formatSize(min)}-${formatSize(max)}"
+                        min > 0 -> ">${formatSize(min)}"
+                        max > 0 -> "<${formatSize(max)}"
+                        else -> AppStrings.allSizes
+                    }
+                    parts.add(sizeText)
+                    
+                    // Auto delete part
+                    val age = folder.autoDeleteAge ?: 0L
+                    val deleteText = if (age > 0) {
+                        "🗑 ${AppStrings.autoDeleteDays(age)}"
+                    } else {
+                        "🗑 ${AppStrings.autoDeleteOff}"
+                    }
+                    parts.add(deleteText)
+                    
+                    parts.joinToString(" • ")
+                }
+            }
             Text(
-                text = if (folder.useGlobalSettings) "📋 ${AppStrings.globalSettingsLabel}" else "⚙️ ${AppStrings.customSettings}",
+                text = settingsSummary,
                 fontSize = dimens.captionSize,
                 color = if (folder.useGlobalSettings) MutedForeground else Primary,
-                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium
+                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             
             Spacer(modifier = Modifier.height(8.dp))

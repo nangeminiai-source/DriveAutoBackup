@@ -1393,4 +1393,19 @@ object AppStrings {
     
     val save: String
         get() = if (language == "en") "Save" else "Simpan"
+    
+    val allTypes: String
+        get() = if (language == "en") "All types" else "Semua tipe"
+    
+    val allSizes: String
+        get() = if (language == "en") "All sizes" else "Semua ukuran"
+    
+    val autoDeleteOff: String
+        get() = if (language == "en") "No" else "Tidak"
+    
+    fun typesCount(count: Int): String =
+        if (language == "en") "$count types" else "$count tipe"
+    
+    fun autoDeleteDays(days: Long): String =
+        if (language == "en") "$days days" else "$days hari"
 }
