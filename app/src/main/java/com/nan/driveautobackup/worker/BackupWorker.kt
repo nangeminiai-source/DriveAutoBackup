@@ -149,7 +149,28 @@ class BackupWorker @AssistedInject constructor(
 
                 val uri = Uri.parse(folder.uriString)
                 val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
-                totalFilesToUpload += countFilesRecursive(docDir)
+                
+                // Resolve per-folder filters for accurate count
+                val fi: Boolean; val fv: Boolean; val fd: Boolean; val fa: Boolean; val fo: Boolean
+                val minS: Long; val maxS: Long
+                if (!folder.useGlobalSettings) {
+                    fi = folder.filterImages ?: settingsRepository.getFilterImages()
+                    fv = folder.filterVideos ?: settingsRepository.getFilterVideos()
+                    fd = folder.filterDocuments ?: settingsRepository.getFilterDocuments()
+                    fa = folder.filterAudio ?: settingsRepository.getFilterAudio()
+                    fo = folder.filterOthers ?: settingsRepository.getFilterOthers()
+                    minS = folder.minFileSize ?: settingsRepository.getMinFileSize()
+                    maxS = folder.maxFileSize ?: settingsRepository.getMaxFileSize()
+                } else {
+                    fi = settingsRepository.getFilterImages()
+                    fv = settingsRepository.getFilterVideos()
+                    fd = settingsRepository.getFilterDocuments()
+                    fa = settingsRepository.getFilterAudio()
+                    fo = settingsRepository.getFilterOthers()
+                    minS = settingsRepository.getMinFileSize()
+                    maxS = settingsRepository.getMaxFileSize()
+                }
+                totalFilesToUpload += countFilesRecursive(docDir, fi, fv, fd, fa, fo, minS, maxS)
             } catch (e: Exception) { }
         }
 
@@ -1039,20 +1060,35 @@ class BackupWorker @AssistedInject constructor(
         }
     }
     
-    // Count files recursively for progress tracking
-    private fun countFilesRecursive(docDir: DocumentFile): Int {
-        var count = 0
-        for (item in docDir.listFiles()) {
-            val itemName = item.name ?: continue
-            if (itemName.startsWith(".")) continue
-            if (item.isDirectory) {
-                count += countFilesRecursive(item)
-            } else if (item.isFile) {
-                count++
-            }
+    // Count files recursively for progress tracking (with filters for accuracy)
+private fun countFilesRecursive(
+    docDir: DocumentFile,
+    filterImages: Boolean = true,
+    filterVideos: Boolean = true,
+    filterDocuments: Boolean = true,
+    filterAudio: Boolean = true,
+    filterOthers: Boolean = true,
+    minFileSize: Long = 0L,
+    maxFileSize: Long = 0L
+): Int {
+    var count = 0
+    for (item in docDir.listFiles()) {
+        val itemName = item.name ?: continue
+        if (itemName.startsWith(".")) continue
+        if (item.isDirectory) {
+            count += countFilesRecursive(item, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers, minFileSize, maxFileSize)
+        } else if (item.isFile) {
+            // Apply same filters as processFolder
+            val extension = itemName.substringAfterLast(".", "").lowercase()
+            if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
+            val fileSize = item.length()
+            if (minFileSize > 0 && fileSize < minFileSize) continue
+            if (maxFileSize > 0 && fileSize > maxFileSize) continue
+            count++
         }
-        return count
     }
+    return count
+}
     
     // ============ CONDITION CHECK HELPERS ============
     
