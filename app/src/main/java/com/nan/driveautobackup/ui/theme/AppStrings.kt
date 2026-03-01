@@ -1397,9 +1397,6 @@ object AppStrings {
     val allTypes: String
         get() = if (language == "en") "All types" else "Semua tipe"
     
-    val allSizes: String
-        get() = if (language == "en") "All sizes" else "Semua ukuran"
-    
     val autoDeleteOff: String
         get() = if (language == "en") "No" else "Tidak"
     
