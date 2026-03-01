@@ -339,10 +339,12 @@ fun MainScreen(
                         FolderSettingsScreen(
                             folder = folder,
                             settingsRepository = foldersViewModel.settingsRepository,
-                            onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                            onBack = { 
+                                legalScreenStack = legalScreenStack.dropLast(1)
+                                selectedFolderForSettings = null
+                            },
                             onSave = { updatedFolder ->
                                 foldersViewModel.updateFolderSettings(updatedFolder)
-                                selectedFolderForSettings = null
                             }
                         )
                     }
