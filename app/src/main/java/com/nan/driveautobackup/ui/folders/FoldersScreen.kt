@@ -456,9 +456,10 @@ fun FolderCard(
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
+                        offset = androidx.compose.ui.unit.DpOffset(x = (-160).dp, y = 0.dp),
                         modifier = Modifier
                             .background(Card)
-                            .sizeIn(minWidth = 180.dp)
+                            .sizeIn(minWidth = 200.dp)
                     ) {
                         DropdownMenuItem(
                             text = { Text(AppStrings.settings, color = Foreground) },
