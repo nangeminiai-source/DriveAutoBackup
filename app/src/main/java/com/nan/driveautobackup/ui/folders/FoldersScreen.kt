@@ -437,7 +437,12 @@ fun FolderCard(
                     )
                 }
                 // 3-dot menu (top right, flush with corner)
-                Box(contentAlignment = Alignment.TopEnd) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Top)
+                        .offset(x = 8.dp, y = (-8).dp),
+                    contentAlignment = Alignment.TopEnd
+                ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_more),
                         contentDescription = "Menu",
@@ -528,7 +533,7 @@ fun FolderCard(
                         painter = painterResource(id = R.drawable.ic_settings),
                         contentDescription = null,
                         tint = summaryColor,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
@@ -582,21 +587,8 @@ fun FolderCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_image),
-                        contentDescription = null,
-                        tint = summaryColor,
-                        modifier = Modifier.size(iconSize)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
-                        text = typeText,
-                        fontSize = dimens.captionSize,
-                        color = summaryColor,
-                        fontWeight = summaryWeight
-                    )
-                    Text(
-                        text = " • $sizeText • ",
+                        text = "$typeText • $sizeText • ",
                         fontSize = dimens.captionSize,
                         color = summaryColor,
                         fontWeight = summaryWeight
@@ -605,9 +597,9 @@ fun FolderCard(
                         painter = painterResource(id = R.drawable.ic_trash),
                         contentDescription = null,
                         tint = summaryColor,
-                        modifier = Modifier.size(iconSize)
+                        modifier = Modifier.size(12.dp)
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
                     Text(
                         text = deleteText,
                         fontSize = dimens.captionSize,
