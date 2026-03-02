@@ -436,19 +436,18 @@ fun FolderCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // 3-dot menu (top right, large tap area)
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_more),
-                            contentDescription = "Menu",
-                            tint = MutedForeground,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                // 3-dot menu (top right, flush with corner)
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_more),
+                        contentDescription = "Menu",
+                        tint = MutedForeground,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { showMenu = true }
+                            .padding(8.dp)
+                    )
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false },
@@ -517,18 +516,35 @@ fun FolderCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Row 2: Settings summary
-            val settingsSummary = remember(
-                folder.useGlobalSettings, folder.filterImages, folder.filterVideos,
-                folder.filterDocuments, folder.filterAudio, folder.filterOthers,
-                folder.minFileSize, folder.maxFileSize, folder.autoDeleteAge
-            ) {
-                if (folder.useGlobalSettings) {
-                    "📋 ${AppStrings.globalSettingsLabel}"
-                } else {
-                    val parts = mutableListOf<String>()
-                    
-                    // File type part
+            // Row 2: Settings summary with vector icons
+            val isGlobal = folder.useGlobalSettings
+            val summaryColor = if (isGlobal) MutedForeground else Primary
+            val summaryWeight = if (isGlobal) FontWeight.Normal else FontWeight.Medium
+            val iconSize = 14.dp
+            
+            if (isGlobal) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_settings),
+                        contentDescription = null,
+                        tint = summaryColor,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = AppStrings.globalSettingsLabel,
+                        fontSize = dimens.captionSize,
+                        color = summaryColor,
+                        fontWeight = summaryWeight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                val typeText = remember(
+                    folder.filterImages, folder.filterVideos,
+                    folder.filterDocuments, folder.filterAudio, folder.filterOthers
+                ) {
                     val types = listOfNotNull(
                         if (folder.filterImages != false) AppStrings.images else null,
                         if (folder.filterVideos != false) AppStrings.videos else null,
@@ -536,45 +552,72 @@ fun FolderCard(
                         if (folder.filterAudio != false) AppStrings.audio else null,
                         if (folder.filterOthers != false) AppStrings.othersFiles else null
                     )
-                    val typeText = when (types.size) {
-                        5 -> "📷 ${AppStrings.allTypes}"
-                        1 -> "📷 ${types.first()}"
-                        else -> "📷 ${AppStrings.typesCount(types.size)}"
+                    when (types.size) {
+                        5 -> AppStrings.allTypes
+                        1 -> types.first()
+                        else -> AppStrings.typesCount(types.size)
                     }
-                    parts.add(typeText)
-                    
-                    // Size part
+                }
+                val sizeText = remember(folder.minFileSize, folder.maxFileSize) {
                     val min = folder.minFileSize ?: 0L
                     val max = folder.maxFileSize ?: 0L
-                    val sizeText = when {
+                    when {
                         min > 0 && max > 0 -> "${formatSize(min)}-${formatSize(max)}"
                         min > 0 -> ">${formatSize(min)}"
                         max > 0 -> "<${formatSize(max)}"
                         else -> AppStrings.allSizes
                     }
-                    parts.add(sizeText)
-                    
-                    // Auto delete part
+                }
+                val deleteText = remember(folder.autoDeleteAge) {
                     val age = folder.autoDeleteAge ?: 0L
-                    val deleteText = if (age > 0) {
+                    if (age > 0) {
                         val days = age / (24 * 60 * 60 * 1000L)
-                        "🗑 ${AppStrings.autoDeleteDays(days)}"
+                        AppStrings.autoDeleteDays(days)
                     } else {
-                        "🗑 ${AppStrings.autoDeleteOff}"
+                        AppStrings.autoDeleteOff
                     }
-                    parts.add(deleteText)
-                    
-                    parts.joinToString(" • ")
+                }
+                
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_image),
+                        contentDescription = null,
+                        tint = summaryColor,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = typeText,
+                        fontSize = dimens.captionSize,
+                        color = summaryColor,
+                        fontWeight = summaryWeight
+                    )
+                    Text(
+                        text = " • $sizeText • ",
+                        fontSize = dimens.captionSize,
+                        color = summaryColor,
+                        fontWeight = summaryWeight
+                    )
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_trash),
+                        contentDescription = null,
+                        tint = summaryColor,
+                        modifier = Modifier.size(iconSize)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = deleteText,
+                        fontSize = dimens.captionSize,
+                        color = summaryColor,
+                        fontWeight = summaryWeight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            Text(
-                text = settingsSummary,
-                fontSize = dimens.captionSize,
-                color = if (folder.useGlobalSettings) MutedForeground else Primary,
-                fontWeight = if (folder.useGlobalSettings) FontWeight.Normal else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
             
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -630,9 +673,9 @@ fun PremiumFolderItem(folder: BackupFolder, isValid: Boolean, onToggle: () -> Un
     FolderCard(folder, isValid, onToggle, onRefresh, onDelete)
 
 private fun formatSize(size: Long): String {
-    val kb = size / 1024.0
-    val mb = kb / 1024.0
-    val gb = mb / 1024.0
+    val kb = size / 1000.0
+    val mb = kb / 1000.0
+    val gb = mb / 1000.0
     return when {
         gb >= 1.0 -> String.format("%.1f GB", gb)
         mb >= 1.0 -> String.format("%.1f MB", mb)

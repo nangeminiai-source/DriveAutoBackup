@@ -32,12 +32,12 @@ fun MinSizeDialog(
     
     val options = listOf(
         SizeOption(AppStrings.noLimit, 0L),
-        SizeOption("100 KB", 100 * 1024L),
-        SizeOption("500 KB", 500 * 1024L),
-        SizeOption("1 MB", 1024 * 1024L),
-        SizeOption("5 MB", 5 * 1024 * 1024L),
-        SizeOption("10 MB", 10 * 1024 * 1024L),
-        SizeOption("50 MB", 50 * 1024 * 1024L)
+        SizeOption("100 KB", 100 * 1000L),
+        SizeOption("500 KB", 500 * 1000L),
+        SizeOption("1 MB", 1000 * 1000L),
+        SizeOption("5 MB", 5 * 1000 * 1000L),
+        SizeOption("10 MB", 10 * 1000 * 1000L),
+        SizeOption("50 MB", 50 * 1000 * 1000L)
     )
     
     Dialog(onDismissRequest = onDismiss) {

@@ -41,9 +41,9 @@ fun FileSizeFilterDialog(
     
     val presets = listOf(
         FileSizePreset(AppStrings.allSizes, 0L, 0L),
-        FileSizePreset(AppStrings.smallFilesOnly, 0L, 10 * 1024 * 1024L),
-        FileSizePreset(AppStrings.photosAndDocs, 0L, 25 * 1024 * 1024L),
-        FileSizePreset(AppStrings.noLargeVideos, 0L, 100 * 1024 * 1024L)
+        FileSizePreset(AppStrings.smallFilesOnly, 0L, 10 * 1000 * 1000L),
+        FileSizePreset(AppStrings.photosAndDocs, 0L, 25 * 1000 * 1000L),
+        FileSizePreset(AppStrings.noLargeVideos, 0L, 100 * 1000 * 1000L)
     )
     
     // Determine if current value is a preset
@@ -57,10 +57,10 @@ fun FileSizeFilterDialog(
     
     // Local state for custom values
     var customMinMB by remember { 
-        mutableStateOf(if (currentMinSize > 0) (currentMinSize / (1024 * 1024)).toString() else "") 
+        mutableStateOf(if (currentMinSize > 0) (currentMinSize / (1000 * 1000)).toString() else "") 
     }
     var customMaxMB by remember { 
-        mutableStateOf(if (currentMaxSize > 0) (currentMaxSize / (1024 * 1024)).toString() else "") 
+        mutableStateOf(if (currentMaxSize > 0) (currentMaxSize / (1000 * 1000)).toString() else "") 
     }
     var sizeError by remember { mutableStateOf<String?>(null) }
     
@@ -191,7 +191,8 @@ fun FileSizeFilterDialog(
                                 value = customMinMB,
                                 onValueChange = { 
                                     if (it.all { char -> char.isDigit() }) {
-                                        customMinMB = it
+                                        val value = it.toLongOrNull() ?: 0L
+                                        customMinMB = if (value > 10000) "10000" else it
                                         sizeError = null // clear error on edit
                                     }
                                 },
@@ -242,7 +243,8 @@ fun FileSizeFilterDialog(
                                 value = customMaxMB,
                                 onValueChange = { 
                                     if (it.all { char -> char.isDigit() }) {
-                                        customMaxMB = it
+                                        val value = it.toLongOrNull() ?: 0L
+                                        customMaxMB = if (value > 10000) "10000" else it
                                         sizeError = null // clear error on edit
                                     }
                                 },
@@ -309,8 +311,8 @@ fun FileSizeFilterDialog(
                 Button(
                     onClick = {
                         if (isCustomMode) {
-                            val minBytes = (customMinMB.toLongOrNull() ?: 0L) * 1024 * 1024
-                            val maxBytes = (customMaxMB.toLongOrNull() ?: 0L) * 1024 * 1024
+                            val minBytes = (customMinMB.toLongOrNull() ?: 0L) * 1000 * 1000
+                            val maxBytes = (customMaxMB.toLongOrNull() ?: 0L) * 1000 * 1000
                             // Validate: min must be less than max (if max is set)
                             if (maxBytes > 0 && minBytes >= maxBytes) {
                                 sizeError = AppStrings.fileSizeMinMaxError

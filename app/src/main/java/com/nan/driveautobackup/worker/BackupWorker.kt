@@ -1171,9 +1171,9 @@ private fun countFilesRecursive(
     // Format bytes to human-readable size (for upload progress notification)
     private fun formatFileSize(bytes: Long): String {
         return when {
-            bytes >= 1024L * 1024 * 1024 -> String.format("%.1f GB", bytes / (1024.0 * 1024 * 1024))
-            bytes >= 1024L * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024))
-            bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
+            bytes >= 1000L * 1000 * 1000 -> String.format("%.1f GB", bytes / (1000.0 * 1000 * 1000))
+            bytes >= 1000L * 1000 -> String.format("%.1f MB", bytes / (1000.0 * 1000))
+            bytes >= 1000L -> String.format("%.0f KB", bytes / 1000.0)
             else -> "$bytes B"
         }
     }

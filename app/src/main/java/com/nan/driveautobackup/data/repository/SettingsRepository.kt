@@ -185,13 +185,13 @@ class SettingsRepository @Inject constructor(
         val isEn = AppStrings.language == "en"
         return when (sizeBytes) {
             0L -> if (isEn) "No limit" else "Tanpa batas"
-            100 * 1024L -> "100 KB"
-            500 * 1024L -> "500 KB"
-            1024 * 1024L -> "1 MB"
-            5 * 1024 * 1024L -> "5 MB"
-            10 * 1024 * 1024L -> "10 MB"
-            50 * 1024 * 1024L -> "50 MB"
-            else -> "${sizeBytes / 1024 / 1024} MB"
+            100 * 1000L -> "100 KB"
+            500 * 1000L -> "500 KB"
+            1000 * 1000L -> "1 MB"
+            5 * 1000 * 1000L -> "5 MB"
+            10 * 1000 * 1000L -> "10 MB"
+            50 * 1000 * 1000L -> "50 MB"
+            else -> "${sizeBytes / 1000 / 1000} MB"
         }
     }
     
@@ -217,13 +217,13 @@ class SettingsRepository @Inject constructor(
         }
         
         // Presets - short labels for Settings display
-        if (minBytes == 0L && maxBytes == 10 * 1024 * 1024L) {
+        if (minBytes == 0L && maxBytes == 10 * 1000 * 1000L) {
             return if (isEn) "Small" else "Kecil"
         }
-        if (minBytes == 0L && maxBytes == 25 * 1024 * 1024L) {
+        if (minBytes == 0L && maxBytes == 25 * 1000 * 1000L) {
             return if (isEn) "Medium" else "Sedang"
         }
-        if (minBytes == 0L && maxBytes == 100 * 1024 * 1024L) {
+        if (minBytes == 0L && maxBytes == 100 * 1000 * 1000L) {
             return if (isEn) "Large" else "Besar"
         }
         

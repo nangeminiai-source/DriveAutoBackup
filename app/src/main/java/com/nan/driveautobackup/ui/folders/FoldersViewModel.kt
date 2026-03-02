@@ -81,7 +81,15 @@ class FoldersViewModel @Inject constructor(
                 try {
                     val docDir = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)
                     if (docDir != null && docDir.canRead()) {
-                        val (count, size) = calculateFolderStats(docDir)
+                        // New folders use global settings by default
+                        val fi = settingsRepository.getFilterImages()
+                        val fv = settingsRepository.getFilterVideos()
+                        val fd = settingsRepository.getFilterDocuments()
+                        val fa = settingsRepository.getFilterAudio()
+                        val fo = settingsRepository.getFilterOthers()
+                        val minS = settingsRepository.getMinFileSize()
+                        val maxS = settingsRepository.getMaxFileSize()
+                        val (count, size) = calculateFolderStats(docDir, fi, fv, fd, fa, fo, minS, maxS)
                         fileCount = count
                         totalSize = size
                     }
@@ -100,23 +108,63 @@ class FoldersViewModel @Inject constructor(
         }
     }
     
-    // Recursive function to calculate file count and total size
-    private fun calculateFolderStats(docDir: androidx.documentfile.provider.DocumentFile): Pair<Int, Long> {
+    // Recursive function to calculate file count and total size (with filters for accuracy)
+    private fun calculateFolderStats(
+        docDir: androidx.documentfile.provider.DocumentFile,
+        filterImages: Boolean,
+        filterVideos: Boolean,
+        filterDocuments: Boolean,
+        filterAudio: Boolean,
+        filterOthers: Boolean,
+        minFileSize: Long,
+        maxFileSize: Long
+    ): Pair<Int, Long> {
         var count = 0
         var size = 0L
         
         for (file in docDir.listFiles()) {
+            val name = file.name ?: continue
+            if (name.startsWith(".")) continue // Skip hidden files (consistent with BackupWorker)
             if (file.isFile) {
+                // Apply same filters as BackupWorker
+                val extension = name.substringAfterLast(".", "").lowercase()
+                if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
+                val fileSize = file.length()
+                if (minFileSize > 0 && fileSize < minFileSize) continue
+                if (maxFileSize > 0 && fileSize > maxFileSize) continue
                 count++
-                size += file.length()
+                size += fileSize
             } else if (file.isDirectory) {
-                val (subCount, subSize) = calculateFolderStats(file)
+                val (subCount, subSize) = calculateFolderStats(file, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers, minFileSize, maxFileSize)
                 count += subCount
                 size += subSize
             }
         }
         
         return Pair(count, size)
+    }
+    
+    // Extension filter logic (same as BackupWorker)
+    private fun isExtensionAllowed(
+        extension: String,
+        filterImages: Boolean,
+        filterVideos: Boolean,
+        filterDocuments: Boolean,
+        filterAudio: Boolean,
+        filterOthers: Boolean
+    ): Boolean {
+        val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+        val videoExtensions = setOf("mp4", "mov", "avi", "mkv", "3gp", "webm", "flv", "wmv")
+        val documentExtensions = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt")
+        val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "ogg", "flac", "wma")
+        
+        return when {
+            extension in imageExtensions    -> filterImages
+            extension in videoExtensions    -> filterVideos
+            extension in documentExtensions -> filterDocuments
+            extension in audioExtensions    -> filterAudio
+            else                            -> filterOthers
+        }
     }
 
     fun removeFolder(folder: BackupFolder, contentResolver: ContentResolver) {
@@ -142,6 +190,7 @@ class FoldersViewModel @Inject constructor(
     fun updateFolderSettings(folder: BackupFolder) {
         viewModelScope.launch {
             folderRepository.updateFolderSettings(folder)
+            refreshFolder(folder) // Auto-refresh stats after settings change
         }
     }
     
@@ -159,7 +208,28 @@ class FoldersViewModel @Inject constructor(
                     val uri = android.net.Uri.parse(folder.uriString)
                     val docDir = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)
                     if (docDir != null && docDir.canRead()) {
-                        val (count, size) = calculateFolderStats(docDir)
+                        // Read filter settings: per-folder if custom, global if global mode
+                        val fi: Boolean; val fv: Boolean; val fd: Boolean
+                        val fa: Boolean; val fo: Boolean
+                        val minS: Long; val maxS: Long
+                        if (folder.useGlobalSettings) {
+                            fi = settingsRepository.getFilterImages()
+                            fv = settingsRepository.getFilterVideos()
+                            fd = settingsRepository.getFilterDocuments()
+                            fa = settingsRepository.getFilterAudio()
+                            fo = settingsRepository.getFilterOthers()
+                            minS = settingsRepository.getMinFileSize()
+                            maxS = settingsRepository.getMaxFileSize()
+                        } else {
+                            fi = folder.filterImages ?: settingsRepository.getFilterImages()
+                            fv = folder.filterVideos ?: settingsRepository.getFilterVideos()
+                            fd = folder.filterDocuments ?: settingsRepository.getFilterDocuments()
+                            fa = folder.filterAudio ?: settingsRepository.getFilterAudio()
+                            fo = folder.filterOthers ?: settingsRepository.getFilterOthers()
+                            minS = folder.minFileSize ?: settingsRepository.getMinFileSize()
+                            maxS = folder.maxFileSize ?: settingsRepository.getMaxFileSize()
+                        }
+                        val (count, size) = calculateFolderStats(docDir, fi, fv, fd, fa, fo, minS, maxS)
                         fileCount = count
                         totalSize = size
                     }
