@@ -753,9 +753,9 @@ fun AccountContent(
 )
 
 private fun formatSize(size: Long): String {
-    val kb = size / 1000.0
-    val mb = kb / 1000.0
-    val gb = mb / 1000.0
+    val kb = size / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
     return when {
         gb >= 1.0 -> String.format("%.1f GB", gb)
         mb >= 1.0 -> String.format("%.1f MB", mb)
