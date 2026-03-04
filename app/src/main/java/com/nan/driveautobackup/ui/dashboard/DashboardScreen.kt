@@ -104,7 +104,7 @@ fun DashboardContent(
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
-        item {
+        item(key = "header") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -341,7 +341,7 @@ fun DashboardContent(
         }
 
         // ============ BACKUP BUTTON ============
-        item {
+        item(key = "backup_button") {
             Button(
                 onClick = { 
                     if (!isBackupRunning) viewModel.triggerBackup() 
@@ -392,7 +392,7 @@ fun DashboardContent(
 
         // ============ BACKUP STATUS CARD ============
         if (lastBackupTime != null) {
-            item {
+            item(key = "backup_status") {
                 val now = System.currentTimeMillis()
                 val intervalMs = backupInterval * 60 * 1000
                 
@@ -498,7 +498,7 @@ fun DashboardContent(
         }
 
         // ============ FOLDER AKTIF HEADER ============
-        item {
+        item(key = "folder_header") {
             Row(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)

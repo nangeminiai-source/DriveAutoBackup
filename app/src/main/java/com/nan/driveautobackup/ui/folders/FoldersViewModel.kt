@@ -24,7 +24,7 @@ class FoldersViewModel @Inject constructor(
 ) : ViewModel() {
 
     val folders = folderRepository.getAllFolders()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _validUris = MutableStateFlow<Set<String>>(emptySet())
     val validUris: StateFlow<Set<String>> = _validUris.asStateFlow()

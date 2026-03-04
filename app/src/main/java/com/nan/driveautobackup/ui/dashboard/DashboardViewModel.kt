@@ -39,19 +39,19 @@ class DashboardViewModel @Inject constructor(
     private val workManager = WorkManager.getInstance(application)
 
     val recentLogs = logDao.getAllLogs()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val totalBackedUpFiles: StateFlow<Int> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
         .map { it.size }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
     val totalSizeBackedUp: StateFlow<Long> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
         .map { logs -> logs.sumOf { it.fileSize } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
 
     val lastBackupSuccessTime: StateFlow<Long?> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
         .map { logs -> logs.maxByOrNull { it.timestamp }?.timestamp }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val backupWorkInfo: StateFlow<WorkInfo?> = workManager
         .getWorkInfosByTagFlow("backup_job")
@@ -59,30 +59,30 @@ class DashboardViewModel @Inject constructor(
             // Return the one that is RUNNING, or if none, the first one
             list.find { it.state == WorkInfo.State.RUNNING } ?: list.firstOrNull() 
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
         
     val isBackupRunning: StateFlow<Boolean> = backupWorkInfo
         .map { it?.state == WorkInfo.State.RUNNING }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Lazily, false)
         
     val backupInterval: StateFlow<Long> = settingsRepository.backupIntervalFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 360L) // Default 6 hours
+        .stateIn(viewModelScope, SharingStarted.Lazily, 360L) // Default 6 hours
     
     // Last time BackupWorker ran (for accurate "Backup berikutnya" calculation)
     val lastJobRunTime: StateFlow<Long> = settingsRepository.lastJobRunTimeFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
     
     // Auto-delete age settings (for debugging/display)
     val autoDeleteAge: StateFlow<Long> = settingsRepository.autoDeleteFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
     
     // Auto-delete activation timestamp (for debugging/display)
     val autoDeleteEnabledAt: StateFlow<Long> = settingsRepository.autoDeleteEnabledAtFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
     
     // Whether auto-delete applies to files uploaded before activation
     val autoDeleteApplyPrevious: StateFlow<Boolean> = settingsRepository.autoDeleteApplyPreviousFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Lazily, false)
     
     // Storage quota from Google Drive
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
@@ -99,7 +99,7 @@ class DashboardViewModel @Inject constructor(
     
     // User dismissed the battery optimization warning card
     val isBatteryCardDismissed: StateFlow<Boolean> = settingsRepository.batteryOptimizationDismissedFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Lazily, false)
     
     init {
         // Delay storage quota fetch to let UI render first (eliminates first-load jank)

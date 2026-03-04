@@ -16,8 +16,6 @@ val Poppins = FontFamily(
     Font(R.font.poppins_bold, FontWeight.Bold)
 )
 
-// Keep old name for backward compatibility
-val PlusJakartaSans = Poppins
 
 // Custom Typography using Poppins with LARGER sizes for better readability
 val AppTypography = Typography(
