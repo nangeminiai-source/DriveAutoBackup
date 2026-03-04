@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -49,6 +50,7 @@ import com.nan.driveautobackup.util.BatteryOptimizationHelper
 private val CardShape = RoundedCornerShape(8.dp)
 private val IconShape = RoundedCornerShape(12.dp)
 private val SmallIconShape = RoundedCornerShape(8.dp)
+private val ProgressBarShape = RoundedCornerShape(4.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 
 @Composable
@@ -112,7 +114,7 @@ fun DashboardContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .drawWithCache {
                         // Draw green curved background covering ~55% of this item
                         val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
@@ -127,7 +129,9 @@ fun DashboardContent(
                                 )
                             )
                         }
-                        drawPath(path, color = primaryColor)
+                        onDrawBehind {
+                            drawPath(path, color = primaryColor)
+                        }
                     }
             ) {
                 Column(
@@ -238,7 +242,7 @@ fun DashboardContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(dimens.progressBarHeight)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(ProgressBarShape)
                                     .background(Muted)
                             ) {
                                 if (displayTotalProgress > 0f) {
@@ -717,25 +721,27 @@ private fun formatSize(size: Long): String {
     }
 }
 
+private val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+private val fullDateFormat = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())
+private val dateOnlyFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+
 private fun formatTimestamp(timestamp: Long): String {
     val now = System.currentTimeMillis()
     val diff = now - timestamp
-    val sdf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-    val dateSdf = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())
     
-    val timeStr = sdf.format(java.util.Date(timestamp))
+    val timeStr = timeFormat.format(java.util.Date(timestamp))
     
     return when {
         diff < 24 * 60 * 60 * 1000 -> "${AppStrings.today}, $timeStr"
         diff < 48 * 60 * 60 * 1000 -> "${AppStrings.yesterday}, $timeStr"
-        else -> dateSdf.format(java.util.Date(timestamp))
+        else -> fullDateFormat.format(java.util.Date(timestamp))
     }
 }
 
 private fun formatNextBackup(timestamp: Long): String {
     val now = System.currentTimeMillis()
     val diff = timestamp - now
-    val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+    val timeStr = timeFormat.format(java.util.Date(timestamp))
 
     if (diff < 0) return "$timeStr (${AppStrings.soon})"
 
@@ -764,6 +770,6 @@ private fun formatRelativeTime(timestamp: Long): String {
         minutes < 60 -> AppStrings.minutesAgo(minutes)
         hours < 24 -> AppStrings.hoursAgo(hours)
         days < 7 -> AppStrings.daysAgo(days)
-        else -> java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(timestamp))
+        else -> dateOnlyFormat.format(java.util.Date(timestamp))
     }
 }
