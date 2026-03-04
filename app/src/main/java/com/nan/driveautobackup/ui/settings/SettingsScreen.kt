@@ -169,7 +169,7 @@ fun SettingsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .androidx.compose.ui.draw.drawWithCache {
                         val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
@@ -183,7 +183,9 @@ fun SettingsScreen(
                                 )
                             )
                         }
-                        drawPath(path, color = primaryColor)
+                        onDrawBehind {
+                            drawPath(path, color = primaryColor)
+                        }
                     }
             ) {
                 Column(
@@ -401,7 +403,7 @@ fun SettingsToggleRow(
         Box(
             modifier = Modifier
                 .size(dimens.iconContainerSize)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(IconShape)
                 .background(iconBg),
             contentAlignment = Alignment.Center
         ) {
@@ -456,7 +458,7 @@ fun SettingsNavRow(
         Box(
             modifier = Modifier
                 .size(dimens.iconContainerSize)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(IconShape)
                 .background(iconBg),
             contentAlignment = Alignment.Center
         ) {
