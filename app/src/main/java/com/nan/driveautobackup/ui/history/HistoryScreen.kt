@@ -240,7 +240,7 @@ fun HistoryScreen(
                             text = label,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
-                            color = if (isSelected) Color.White else MutedForeground,
+                            color = if (isSelected) Background else MutedForeground,
                             maxLines = 1
                         )
                     }
