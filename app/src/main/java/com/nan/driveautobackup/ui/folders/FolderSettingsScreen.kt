@@ -287,22 +287,27 @@ fun FolderSettingsScreen(
         }
         
         // Save button (bottom, always visible)
+        var isSaving by remember { mutableStateOf(false) }
         Button(
             onClick = {
-                val updated = folder.copy(
-                    useGlobalSettings = useGlobal,
-                    filterImages = if (useGlobal) null else filterImages,
-                    filterVideos = if (useGlobal) null else filterVideos,
-                    filterDocuments = if (useGlobal) null else filterDocuments,
-                    filterAudio = if (useGlobal) null else filterAudio,
-                    filterOthers = if (useGlobal) null else filterOthers,
-                    minFileSize = if (useGlobal) null else minFileSize,
-                    maxFileSize = if (useGlobal) null else maxFileSize,
-                    autoDeleteAge = if (useGlobal) null else autoDeleteAge
-                )
-                onBack()  // Close first (smooth animation)
-                onSave(updated)  // Save in background (Room write won't interrupt animation)
+                if (!isSaving) {
+                    isSaving = true
+                    val updated = folder.copy(
+                        useGlobalSettings = useGlobal,
+                        filterImages = if (useGlobal) null else filterImages,
+                        filterVideos = if (useGlobal) null else filterVideos,
+                        filterDocuments = if (useGlobal) null else filterDocuments,
+                        filterAudio = if (useGlobal) null else filterAudio,
+                        filterOthers = if (useGlobal) null else filterOthers,
+                        minFileSize = if (useGlobal) null else minFileSize,
+                        maxFileSize = if (useGlobal) null else maxFileSize,
+                        autoDeleteAge = if (useGlobal) null else autoDeleteAge
+                    )
+                    onBack()  // Close first (smooth animation)
+                    onSave(updated)  // Save in background
+                }
             },
+            enabled = !isSaving,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
