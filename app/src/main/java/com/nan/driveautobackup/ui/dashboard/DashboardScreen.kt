@@ -49,6 +49,7 @@ import com.nan.driveautobackup.util.BatteryOptimizationHelper
 private val CardShape = RoundedCornerShape(8.dp)
 private val IconShape = RoundedCornerShape(12.dp)
 private val SmallIconShape = RoundedCornerShape(8.dp)
+private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 
 @Composable
 fun DashboardContent(
@@ -170,7 +171,7 @@ fun DashboardContent(
                             .padding(bottom = dimens.sectionSpacing),
                         colors = CardDefaults.cardColors(containerColor = Card),
                         shape = CardShape,
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                        border = CardBorder,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -254,7 +255,7 @@ fun DashboardContent(
         }
 
         // ============ STATS CARDS ROW ============
-        item {
+        item(key = "stats_cards") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -267,7 +268,7 @@ fun DashboardContent(
                     modifier = Modifier.weight(1f),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                    border = CardBorder,
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -305,7 +306,7 @@ fun DashboardContent(
                     modifier = Modifier.weight(1f),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                    border = CardBorder,
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -393,24 +394,22 @@ fun DashboardContent(
         // ============ BACKUP STATUS CARD ============
         if (lastBackupTime != null) {
             item(key = "backup_status") {
-                val now = System.currentTimeMillis()
-                val intervalMs = backupInterval * 60 * 1000
-                
-                // Use lastJobRunTime for accurate next backup calculation
-                // This tracks when BackupWorker last ran (even if no files were uploaded)
-                // Fall back to lastBackupTime if lastJobRunTime is 0 (never ran)
-                val baseTime = if (lastJobRunTime > 0) lastJobRunTime else lastBackupTime!!
-                
-                // Calculate accurate next backup time
-                val expectedNext = baseTime + intervalMs
-                val nextBackupTime = if (expectedNext > now) {
-                    expectedNext
-                } else {
-                    // Calculate how many cycles have been missed
-                    val timeSinceBase = now - baseTime
-                    val cyclesMissed = timeSinceBase / intervalMs
-                    baseTime + ((cyclesMissed + 1) * intervalMs)
+                val nextBackupTime = remember(lastJobRunTime, lastBackupTime, backupInterval) {
+                    val now = System.currentTimeMillis()
+                    val intervalMs = backupInterval * 60 * 1000
+                    val baseTime = if (lastJobRunTime > 0) lastJobRunTime else lastBackupTime!!
+                    
+                    val expectedNext = baseTime + intervalMs
+                    if (expectedNext > now) {
+                        expectedNext
+                    } else {
+                        val timeSinceBase = now - baseTime
+                        val cyclesMissed = timeSinceBase / intervalMs
+                        baseTime + ((cyclesMissed + 1) * intervalMs)
+                    }
                 }
+                
+                val lastBackupFormatted = remember(lastBackupTime) { formatTimestamp(lastBackupTime!!) }
                 
                 Card(
                     modifier = Modifier
@@ -419,7 +418,7 @@ fun DashboardContent(
                         .padding(bottom = dimens.sectionSpacing),
                     colors = CardDefaults.cardColors(containerColor = Card),
                     shape = CardShape,
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                    border = CardBorder,
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
@@ -449,7 +448,7 @@ fun DashboardContent(
                                 color = Foreground
                             )
                             Text(
-                                text = formatTimestamp(lastBackupTime!!),
+                                text = lastBackupFormatted,
                                 fontSize = dimens.subtitleSize,
                                 color = MutedForeground
                             )
@@ -465,8 +464,9 @@ fun DashboardContent(
                                         modifier = Modifier.size(dimens.iconSizeSmall)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
+                                    val lastJobRunFormatted = remember(lastJobRunTime) { formatTimestamp(lastJobRunTime) }
                                     Text(
-                                        text = "${AppStrings.lastChecked}: ${formatTimestamp(lastJobRunTime)}",
+                                        text = "${AppStrings.lastChecked}: $lastJobRunFormatted",
                                         fontSize = dimens.captionSize,
                                         lineHeight = dimens.subtitleLineHeight,
                                         color = MutedForeground
@@ -484,8 +484,9 @@ fun DashboardContent(
                                     modifier = Modifier.size(dimens.iconSizeSmall)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
+                                val nextBackupFormatted = remember(nextBackupTime) { formatNextBackup(nextBackupTime) }
                                 Text(
-                                    text = "${AppStrings.nextBackup}: ${formatNextBackup(nextBackupTime)}",
+                                    text = "${AppStrings.nextBackup}: $nextBackupFormatted",
                                     fontSize = dimens.captionSize,
                                     lineHeight = dimens.subtitleLineHeight,
                                     color = MutedForeground
@@ -542,7 +543,7 @@ fun DashboardContent(
             }
             
             // Cache logs outside items to avoid recalculation
-            val logsToShow = recentLogs.take(5)
+            val logsToShow = remember(recentLogs) { recentLogs.take(5) }
             val logsCount = logsToShow.size
             
             // Render all recent activities in a single Card to match AccountScreen styling
@@ -552,8 +553,8 @@ fun DashboardContent(
                         .padding(horizontal = dimens.screenPaddingHorizontal)
                         .fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                    shape = CardShape,
+                    border = CardBorder,
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column {
@@ -598,8 +599,8 @@ fun FolderCard(folder: BackupFolder) {
             .fillMaxWidth()
             .padding(bottom = dimens.itemSpacing),
         colors = CardDefaults.cardColors(containerColor = Card),
-        shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+        shape = CardShape,
+        border = CardBorder,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
