@@ -300,8 +300,8 @@ fun FolderSettingsScreen(
                     maxFileSize = if (useGlobal) null else maxFileSize,
                     autoDeleteAge = if (useGlobal) null else autoDeleteAge
                 )
-                onSave(updated)
-                onBack()
+                onBack()  // Close first (smooth animation)
+                onSave(updated)  // Save in background (Room write won't interrupt animation)
             },
             modifier = Modifier
                 .fillMaxWidth()
