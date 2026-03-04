@@ -364,19 +364,20 @@ fun FolderCard(
     var showMenu by remember { mutableStateOf(false) }
     
     // Cached icon styling - only recalculate when folder name changes
-    val (iconBg, iconTint, iconRes) = remember(folder.name) {
+    val appColors = LocalAppColors.current
+    val (iconBg, iconTint, iconRes) = remember(folder.name, appColors) {
         when {
             folder.name.contains("WhatsApp", ignoreCase = true) && folder.name.contains("Image", ignoreCase = true) ->
-                Triple(GreenLight, GreenDark, R.drawable.ic_whatsapp)
+                Triple(appColors.greenLight, appColors.greenDark, R.drawable.ic_whatsapp)
             folder.name.contains("WhatsApp", ignoreCase = true) && folder.name.contains("Video", ignoreCase = true) ->
-                Triple(RedLight, RedDark, R.drawable.ic_video)
+                Triple(appColors.redLight, appColors.redDark, R.drawable.ic_video)
             folder.name.contains("WhatsApp", ignoreCase = true) ->
-                Triple(GreenLight, GreenDark, R.drawable.ic_whatsapp)
+                Triple(appColors.greenLight, appColors.greenDark, R.drawable.ic_whatsapp)
             folder.name.contains("Camera", ignoreCase = true) || folder.name.contains("DCIM", ignoreCase = true) ->
-                Triple(BlueLight, BlueDark, R.drawable.ic_camera)
+                Triple(appColors.blueLight, appColors.blueDark, R.drawable.ic_camera)
             folder.name.contains("Download", ignoreCase = true) ->
-                Triple(PurpleLight, PurpleDark, R.drawable.ic_download)
-            else -> Triple(PrimaryLight, Primary, R.drawable.ic_folder)
+                Triple(appColors.purpleLight, appColors.purpleDark, R.drawable.ic_download)
+            else -> Triple(appColors.primaryLight, appColors.primary, R.drawable.ic_folder)
         }
     }
 

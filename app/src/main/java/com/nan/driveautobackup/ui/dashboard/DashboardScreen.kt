@@ -101,7 +101,8 @@ fun DashboardContent(
     val displayUserName = remember(account?.displayName) { account?.displayName ?: "User" }
 
     // Cache Backup Button Colors
-    val buttonDisabledColor = remember { Primary.copy(alpha = 0.7f) }
+    val primaryColorValue = Primary 
+    val buttonDisabledColor = remember(primaryColorValue) { primaryColorValue.copy(alpha = 0.7f) }
 
     // Get responsive dimensions
     val dimens = AppDimens.get()
@@ -593,13 +594,14 @@ fun FolderCard(folder: BackupFolder) {
     val dimens = AppDimens.get()
     
     // Cached icon styling - only recalculate when folder name changes
-    val (iconBg, iconTint, iconRes) = remember(folder.name) {
+    val appColors = LocalAppColors.current
+    val (iconBg, iconTint, iconRes) = remember(folder.name, appColors) {
         when {
-            folder.name.contains("WhatsApp", ignoreCase = true) -> Triple(GreenLight, GreenDark, R.drawable.ic_whatsapp)
-            folder.name.contains("Camera", ignoreCase = true) || folder.name.contains("DCIM", ignoreCase = true) -> Triple(BlueLight, BlueDark, R.drawable.ic_camera)
-            folder.name.contains("Download", ignoreCase = true) -> Triple(PurpleLight, PurpleDark, R.drawable.ic_download)
-            folder.name.contains("Video", ignoreCase = true) -> Triple(RedLight, RedDark, R.drawable.ic_video)
-            else -> Triple(PrimaryLight, Primary, R.drawable.ic_folder)
+            folder.name.contains("WhatsApp", ignoreCase = true) -> Triple(appColors.greenLight, appColors.greenDark, R.drawable.ic_whatsapp)
+            folder.name.contains("Camera", ignoreCase = true) || folder.name.contains("DCIM", ignoreCase = true) -> Triple(appColors.blueLight, appColors.blueDark, R.drawable.ic_camera)
+            folder.name.contains("Download", ignoreCase = true) -> Triple(appColors.purpleLight, appColors.purpleDark, R.drawable.ic_download)
+            folder.name.contains("Video", ignoreCase = true) -> Triple(appColors.redLight, appColors.redDark, R.drawable.ic_video)
+            else -> Triple(appColors.primaryLight, appColors.primary, R.drawable.ic_folder)
         }
     }
 
@@ -668,11 +670,12 @@ fun ActivityRowInCard(log: UploadLog) {
     val dimens = AppDimens.get()
     
     // Cache icon styling to prevent recalculation on every recomposition
-    val (iconBg, iconTint, iconRes) = remember(log.status) {
+    val appColors = LocalAppColors.current
+    val (iconBg, iconTint, iconRes) = remember(log.status, appColors) {
         when (log.status) {
-            UploadStatus.SUCCESS -> Triple(SuccessLight, Success, R.drawable.ic_check_circle)
-            UploadStatus.FAILED -> Triple(RedLight, RedDark, R.drawable.ic_warning)
-            UploadStatus.UPLOADING -> Triple(BlueLight, BlueDark, R.drawable.ic_loading)
+            UploadStatus.SUCCESS -> Triple(appColors.successLight, appColors.success, R.drawable.ic_check_circle)
+            UploadStatus.FAILED -> Triple(appColors.redLight, appColors.redDark, R.drawable.ic_warning)
+            UploadStatus.UPLOADING -> Triple(appColors.blueLight, appColors.blueDark, R.drawable.ic_loading)
         }
     }
     
