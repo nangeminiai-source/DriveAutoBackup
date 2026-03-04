@@ -50,8 +50,8 @@ private val CardShape = RoundedCornerShape(8.dp)
 private val IconShape = RoundedCornerShape(12.dp)
 private val SmallIconShape = RoundedCornerShape(8.dp)
 private val ProgressBarShape = RoundedCornerShape(4.dp)
-private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
-private val PrimaryLight20 = Primary.copy(alpha = 0.2f)
+private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val PrimaryLight20: Color @Composable get() = Primary.copy(alpha = 0.2f)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 @Composable

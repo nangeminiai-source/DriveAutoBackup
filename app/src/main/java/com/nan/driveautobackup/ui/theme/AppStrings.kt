@@ -212,6 +212,25 @@ object AppStrings {
         else 
             "Aplikasi akan dimulai ulang untuk menerapkan perubahan bahasa"
     
+    // ============ THEME SETTINGS ============
+    val themeLabel: String
+        get() = if (language == "en") "Theme" else "Tema"
+    
+    val themeDesc: String
+        get() = if (language == "en") "Choose app appearance" else "Pilih tampilan aplikasi"
+    
+    val dialogThemeTitle: String
+        get() = if (language == "en") "Select Theme" else "Pilih Tema"
+    
+    val themeLight: String
+        get() = if (language == "en") "Light" else "Terang"
+    
+    val themeDark: String
+        get() = if (language == "en") "Dark" else "Gelap"
+    
+    val themeSystem: String
+        get() = if (language == "en") "Follow System" else "Ikuti Sistem"
+    
     // ============ HISTORY SCREEN ============
     val historyTitle: String
         get() = if (language == "en") "History" else "Riwayat"

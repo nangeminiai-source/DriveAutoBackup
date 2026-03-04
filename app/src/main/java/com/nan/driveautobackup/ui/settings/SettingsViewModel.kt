@@ -159,4 +159,12 @@ class SettingsViewModel @Inject constructor(
     suspend fun setLanguageAndWait(langCode: String) {
         settingsRepository.setLanguage(langCode)
     }
+    
+    // ============ THEME ============
+    val theme = settingsRepository.themeFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "system")
+    
+    fun setTheme(mode: String) {
+        viewModelScope.launch { settingsRepository.setTheme(mode) }
+    }
 }

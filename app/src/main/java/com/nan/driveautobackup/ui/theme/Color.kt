@@ -1,57 +1,142 @@
 package com.nan.driveautobackup.ui.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// ============ PRIMARY COLORS ============
-// Tailwind green-600 - Natural green (not AI-generated teal)
-val Primary = Color(0xFF16A34A)       // green-600
-val PrimaryLight = Color(0xFFDCFCE7)  // green-100
-val PrimaryDark = Color(0xFF15803D)   // green-700
+// ============ APP COLORS DATA CLASS ============
+// Holds all semantic colors for the app. Light and Dark instances are provided via CompositionLocal.
+data class AppColors(
+    val background: Color,
+    val card: Color,
+    val foreground: Color,
+    val mutedForeground: Color,
+    val muted: Color,
+    val border: Color,
+    val primary: Color,
+    val primaryLight: Color,
+    val primaryDark: Color,
+    val success: Color,
+    val successLight: Color,
+    val warning: Color,
+    val warningLight: Color,
+    val destructive: Color,
+    val destructiveLight: Color,
+    // Folder icon colors
+    val greenLight: Color,
+    val greenDark: Color,
+    val blueLight: Color,
+    val blueDark: Color,
+    val redLight: Color,
+    val redDark: Color,
+    val purpleLight: Color,
+    val purpleDark: Color,
+    val yellowLight: Color,
+    val yellowDark: Color,
+)
 
-// Legacy names (for backward compatibility)
-val TealPrimary = Primary
-val TealSecondary = PrimaryLight
-val TealDark = PrimaryDark
+// ============ LIGHT PALETTE ============
+val LightAppColors = AppColors(
+    background = Color(0xFFF4F4F4),
+    card = Color(0xFFFFFFFF),
+    foreground = Color(0xFF1A1A1A),
+    mutedForeground = Color(0xFF4A4A4A),
+    muted = Color(0xFFF0F0F0),
+    border = Color(0xFFE0E0E0),
+    primary = Color(0xFF16A34A),
+    primaryLight = Color(0xFFDCFCE7),
+    primaryDark = Color(0xFF15803D),
+    success = Color(0xFF22C55E),
+    successLight = Color(0x3322C55E),
+    warning = Color(0xFFF59E0B),
+    warningLight = Color(0x33F59E0B),
+    destructive = Color(0xFFEF4444),
+    destructiveLight = Color(0x33EF4444),
+    greenLight = Color(0xFFDCFCE7),
+    greenDark = Color(0xFF16A34A),
+    blueLight = Color(0xFFDBEAFE),
+    blueDark = Color(0xFF2563EB),
+    redLight = Color(0xFFFEE2E2),
+    redDark = Color(0xFFDC2626),
+    purpleLight = Color(0xFFF3E8FF),
+    purpleDark = Color(0xFF9333EA),
+    yellowLight = Color(0xFFFEF9C3),
+    yellowDark = Color(0xFFCA8A04),
+)
 
-// ============ BACKGROUND COLORS ============
-// Very light gray - provides contrast with white cards
-val Background = Color(0xFFF4F4F4)    // Slightly darker gray for better card separation
-val BackgroundLight = Background
-val Card = Color(0xFFFFFFFF)          // Pure white cards #FFFFFF
-val CardBackground = Card
+// ============ DARK PALETTE ============
+val DarkAppColors = AppColors(
+    background = Color(0xFF121212),
+    card = Color(0xFF1E1E1E),
+    foreground = Color(0xFFE5E5E5),
+    mutedForeground = Color(0xFF9CA3AF),
+    muted = Color(0xFF252525),
+    border = Color(0xFF2A2A2A),
+    primary = Color(0xFF22C55E),       // Slightly brighter green for dark bg
+    primaryLight = Color(0xFF1A3A2A),  // Dark green tint
+    primaryDark = Color(0xFF16A34A),
+    success = Color(0xFF22C55E),
+    successLight = Color(0x3322C55E),
+    warning = Color(0xFFF59E0B),
+    warningLight = Color(0x33F59E0B),
+    destructive = Color(0xFFEF4444),
+    destructiveLight = Color(0x33EF4444),
+    greenLight = Color(0xFF1A3A2A),
+    greenDark = Color(0xFF22C55E),
+    blueLight = Color(0xFF1A2744),
+    blueDark = Color(0xFF60A5FA),
+    redLight = Color(0xFF3A1A1A),
+    redDark = Color(0xFFF87171),
+    purpleLight = Color(0xFF2A1A3A),
+    purpleDark = Color(0xFFC084FC),
+    yellowLight = Color(0xFF3A321A),
+    yellowDark = Color(0xFFFBBF24),
+)
 
-// ============ MUTED COLORS ============
-val Muted = Color(0xFFF0F0F0)         // Pure neutral gray - NO tint
-val MutedForeground = Color(0xFF4A4A4A) // Darker gray text for better readability
+// ============ COMPOSITION LOCAL ============
+val LocalAppColors = staticCompositionLocalOf { LightAppColors }
 
-// ============ TEXT COLORS ============
-val Foreground = Color(0xFF1A1A1A)    // Pure neutral dark text
-val TextPrimary = Foreground
-val TextSecondary = MutedForeground
+// ============ DYNAMIC GETTERS ============
+// These shadow the old top-level vals. Existing code like `color = Background` keeps working
+// but now dynamically resolves to light or dark values via CompositionLocal.
 
-// ============ BORDER COLORS ============
-val Border = Color(0xFFE0E0E0)        // Pure neutral gray border
+val Background: Color @Composable get() = LocalAppColors.current.background
+val BackgroundLight: Color @Composable get() = LocalAppColors.current.background
+val Card: Color @Composable get() = LocalAppColors.current.card
+val CardBackground: Color @Composable get() = LocalAppColors.current.card
+val Foreground: Color @Composable get() = LocalAppColors.current.foreground
+val TextPrimary: Color @Composable get() = LocalAppColors.current.foreground
+val MutedForeground: Color @Composable get() = LocalAppColors.current.mutedForeground
+val TextSecondary: Color @Composable get() = LocalAppColors.current.mutedForeground
+val Muted: Color @Composable get() = LocalAppColors.current.muted
+val Border: Color @Composable get() = LocalAppColors.current.border
 
-// ============ STATUS COLORS ============
-val Success = Color(0xFF22C55E)       // hsl(142, 71%, 45%)
-val SuccessLight = Color(0x3322C55E)  // 20% opacity - more visible
-val SuccessGreen = Success
+// Primary
+val Primary: Color @Composable get() = LocalAppColors.current.primary
+val PrimaryLight: Color @Composable get() = LocalAppColors.current.primaryLight
+val PrimaryDark: Color @Composable get() = LocalAppColors.current.primaryDark
+val TealPrimary: Color @Composable get() = LocalAppColors.current.primary
+val TealSecondary: Color @Composable get() = LocalAppColors.current.primaryLight
+val TealDark: Color @Composable get() = LocalAppColors.current.primaryDark
 
-val Warning = Color(0xFFF59E0B)       // hsl(38, 92%, 50%)
-val WarningLight = Color(0x33F59E0B)  // 20% opacity - more visible
-val WarningOrange = Warning
+// Status
+val Success: Color @Composable get() = LocalAppColors.current.success
+val SuccessLight: Color @Composable get() = LocalAppColors.current.successLight
+val SuccessGreen: Color @Composable get() = LocalAppColors.current.success
+val Warning: Color @Composable get() = LocalAppColors.current.warning
+val WarningLight: Color @Composable get() = LocalAppColors.current.warningLight
+val WarningOrange: Color @Composable get() = LocalAppColors.current.warning
+val Destructive: Color @Composable get() = LocalAppColors.current.destructive
+val DestructiveLight: Color @Composable get() = LocalAppColors.current.destructiveLight
 
-val Destructive = Color(0xFFEF4444)   // hsl(0, 84%, 60%)
-val DestructiveLight = Color(0x33EF4444) // 20% opacity - more visible
-
-// ============ FOLDER ICON COLORS ============
-val GreenLight = Color(0xFFDCFCE7)    // green-100 for WhatsApp
-val GreenDark = Color(0xFF16A34A)     // green-600
-val BlueLight = Color(0xFFDBEAFE)     // blue-100 for Camera
-val BlueDark = Color(0xFF2563EB)      // blue-600
-val RedLight = Color(0xFFFEE2E2)      // red-100 for Video
-val RedDark = Color(0xFFDC2626)       // red-600
-val PurpleLight = Color(0xFFF3E8FF)   // purple-100 for Download
-val PurpleDark = Color(0xFF9333EA)    // purple-600
-val YellowLight = Color(0xFFFEF9C3)   // yellow-100 for Charging
-val YellowDark = Color(0xFFCA8A04)    // yellow-600
+// Folder icon colors
+val GreenLight: Color @Composable get() = LocalAppColors.current.greenLight
+val GreenDark: Color @Composable get() = LocalAppColors.current.greenDark
+val BlueLight: Color @Composable get() = LocalAppColors.current.blueLight
+val BlueDark: Color @Composable get() = LocalAppColors.current.blueDark
+val RedLight: Color @Composable get() = LocalAppColors.current.redLight
+val RedDark: Color @Composable get() = LocalAppColors.current.redDark
+val PurpleLight: Color @Composable get() = LocalAppColors.current.purpleLight
+val PurpleDark: Color @Composable get() = LocalAppColors.current.purpleDark
+val YellowLight: Color @Composable get() = LocalAppColors.current.yellowLight
+val YellowDark: Color @Composable get() = LocalAppColors.current.yellowDark

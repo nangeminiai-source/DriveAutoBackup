@@ -46,7 +46,7 @@ import com.nan.driveautobackup.ui.theme.*
 
 // Pre-computed shapes to avoid recreation on every recomposition
 private val CardShape = RoundedCornerShape(8.dp)
-private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val IconShape = RoundedCornerShape(12.dp)
 private val MenuShape = RoundedCornerShape(20.dp)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)

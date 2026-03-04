@@ -40,7 +40,7 @@ import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 
 private val CardShape = RoundedCornerShape(8.dp)
-private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val ProgressBarShape = RoundedCornerShape(4.dp)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 

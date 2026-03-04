@@ -46,7 +46,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 private val CardShape = RoundedCornerShape(8.dp)
-private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val FilterTabShape = RoundedCornerShape(20.dp)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 

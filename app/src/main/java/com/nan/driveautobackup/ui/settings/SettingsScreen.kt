@@ -37,7 +37,7 @@ import com.nan.driveautobackup.ui.theme.*
 // Pre-computed shapes to avoid recreation on every recomposition
 private val CardShape = RoundedCornerShape(8.dp)
 private val IconShape = RoundedCornerShape(12.dp)
-private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 @Composable
@@ -145,12 +145,25 @@ fun SettingsScreen(
     val language by viewModel.language.collectAsState()
     var showLanguageDialog by remember { mutableStateOf(false) }
     
+    // Theme Selector - from ViewModel (persisted)
+    val theme by viewModel.theme.collectAsState()
+    var showThemeDialog by remember { mutableStateOf(false) }
+    
     // Show language dialog if needed
     if (showLanguageDialog) {
         LanguageDialog(
             currentLanguage = language,
             onLanguageSelected = { viewModel.setLanguageAndWait(it) },
             onDismiss = { showLanguageDialog = false }
+        )
+    }
+    
+    // Show theme dialog if needed
+    if (showThemeDialog) {
+        com.nan.driveautobackup.ui.components.ThemeDialog(
+            currentTheme = theme,
+            onThemeSelected = { viewModel.setTheme(it) },
+            onDismiss = { showThemeDialog = false }
         )
     }
 
@@ -378,6 +391,20 @@ fun SettingsScreen(
                         subtitle = AppStrings.languageDesc,
                         value = if (language == "en") "English" else "Indonesia",
                         onClick = { showLanguageDialog = true }
+                    )
+                    Divider(color = Border, thickness = 0.5.dp)
+                    SettingsNavRow(
+                        iconRes = R.drawable.ic_theme,
+                        iconBg = PurpleLight,
+                        iconTint = PurpleDark,
+                        title = AppStrings.themeLabel,
+                        subtitle = AppStrings.themeDesc,
+                        value = when (theme) {
+                            "light" -> AppStrings.themeLight
+                            "dark" -> AppStrings.themeDark
+                            else -> AppStrings.themeSystem
+                        },
+                        onClick = { showThemeDialog = true }
                     )
                 }
             }

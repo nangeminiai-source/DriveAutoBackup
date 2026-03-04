@@ -51,6 +51,8 @@ class SettingsRepository @Inject constructor(
         private val BATTERY_OPTIMIZATION_DISMISSED_KEY = booleanPreferencesKey("battery_optimization_dismissed")
         // Language preference
         private val LANGUAGE_KEY = stringPreferencesKey("app_language")
+        // Theme preference
+        private val THEME_KEY = stringPreferencesKey("app_theme")
     }
     
     // ============ WIFI ONLY ============
@@ -360,6 +362,17 @@ class SettingsRepository @Inject constructor(
     }
     
     suspend fun getLanguage(): String = context.dataStore.data.first()[LANGUAGE_KEY] ?: "id"
+    
+    // ============ THEME ============
+    val themeFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[THEME_KEY] ?: "system" // Default: follow system
+    }
+    
+    suspend fun setTheme(mode: String) {
+        context.dataStore.edit { prefs -> prefs[THEME_KEY] = mode }
+    }
+    
+    suspend fun getTheme(): String = context.dataStore.data.first()[THEME_KEY] ?: "system"
     
     // ============ CLEAR ALL SETTINGS (FOR LOGOUT) ============
     suspend fun clearAllSettings() {
