@@ -44,6 +44,10 @@ import com.nan.driveautobackup.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 
+// Pre-computed shapes to avoid recreation on every recomposition
+private val CardShape = RoundedCornerShape(8.dp)
+private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+
 // Data class for grouped logs
 data class DateGroup(
     val dateKey: String,        // "today", "yesterday", "2026-01-03"
@@ -167,8 +171,8 @@ fun HistoryScreen(
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                            shape = CardShape,
+                            border = CardBorder,
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -179,8 +183,8 @@ fun HistoryScreen(
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                            shape = CardShape,
+                            border = CardBorder,
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -191,8 +195,8 @@ fun HistoryScreen(
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                            shape = CardShape,
+                            border = CardBorder,
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(modifier = Modifier.padding(dimens.cardPaddingSmall), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -307,8 +311,8 @@ fun ExpandableDateCard(
             .fillMaxWidth()
             .padding(bottom = 8.dp), // Always 8dp gap between groups
         colors = CardDefaults.cardColors(containerColor = Card),
-        shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+        shape = CardShape,
+        border = CardBorder,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {

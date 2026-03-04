@@ -33,6 +33,11 @@ import com.nan.driveautobackup.ui.components.FileTypeFilterDialog
 
 import com.nan.driveautobackup.ui.theme.*
 
+// Pre-computed shapes to avoid recreation on every recomposition
+private val CardShape = RoundedCornerShape(8.dp)
+private val IconShape = RoundedCornerShape(12.dp)
+private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -160,7 +165,7 @@ fun SettingsScreen(
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
-        item {
+        item(key = "header") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -213,8 +218,8 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(bottom = dimens.sectionSpacing),
                         colors = CardDefaults.cardColors(containerColor = Card),
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                        shape = CardShape,
+                        border = CardBorder,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Column {
@@ -246,15 +251,15 @@ fun SettingsScreen(
 
 
         // ============ RULES BACKUP SECTION ============
-        item {
+        item(key = "backup_rules") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {
@@ -294,15 +299,15 @@ fun SettingsScreen(
 
 
         // ============ PENGATURAN HAPUS SECTION ============
-        item {
+        item(key = "delete_section") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 SettingsNavRow(
@@ -323,7 +328,7 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = WarningLight),
-                shape = RoundedCornerShape(8.dp)
+                shape = CardShape
             ) {
                 Row(
                     modifier = Modifier.padding(dimens.cardPaddingSmall),
@@ -349,15 +354,15 @@ fun SettingsScreen(
 
 
         // ============ LAINNYA SECTION ============
-        item {
+        item(key = "other_section") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {

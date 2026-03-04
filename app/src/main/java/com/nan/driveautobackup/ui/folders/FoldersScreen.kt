@@ -43,6 +43,10 @@ import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.ui.components.CustomSwitch
 import com.nan.driveautobackup.ui.theme.*
 
+// Pre-computed shapes to avoid recreation on every recomposition
+private val CardShape = RoundedCornerShape(8.dp)
+private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+
 @Composable
 fun FoldersScreen(
     viewModel: FoldersViewModel,
@@ -101,7 +105,7 @@ fun FoldersScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(dimens.dialogPadding),
-                shape = RoundedCornerShape(8.dp),
+                shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = Card),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
@@ -129,7 +133,7 @@ fun FoldersScreen(
                         OutlinedButton(
                             onClick = { folderToDelete = null },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = CardShape,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
                         ) {
                             Text("Batal", fontSize = dimens.buttonTextSize)
@@ -141,7 +145,7 @@ fun FoldersScreen(
                             },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),
                             colors = ButtonDefaults.buttonColors(containerColor = Destructive),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = CardShape
                         ) {
                             Text("Hapus", color = Color.White, fontSize = dimens.buttonTextSize)
                         }
@@ -163,7 +167,7 @@ fun FoldersScreen(
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
-        item {
+        item(key = "header") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -219,8 +223,8 @@ fun FoldersScreen(
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                            shape = CardShape,
+                            border = CardBorder,
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
@@ -240,8 +244,8 @@ fun FoldersScreen(
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = Card),
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                            shape = CardShape,
+                            border = CardBorder,
                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                         ) {
                             Column(
@@ -263,7 +267,7 @@ fun FoldersScreen(
         }
 
         // ============ ADD FOLDER BUTTON ============
-        item {
+        item(key = "add_button") {
             Button(
                 onClick = { launcher.launch(null) },
                 modifier = Modifier
@@ -271,7 +275,7 @@ fun FoldersScreen(
                     .fillMaxWidth()
                     .height(dimens.buttonHeight),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                shape = RoundedCornerShape(8.dp)
+                shape = CardShape
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +316,7 @@ fun FoldersScreen(
 
         // ============ EMPTY STATE ============
         if (folders.isEmpty()) {
-            item {
+            item(key = "empty") {
                 Box(
                     modifier = Modifier
                         .padding(horizontal = dimens.screenPaddingHorizontal)
@@ -394,8 +398,8 @@ fun FolderCard(
             .padding(bottom = dimens.itemSpacing)
             .clickable { onSettings() },
         colors = CardDefaults.cardColors(containerColor = Card),
-        shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+        shape = CardShape,
+        border = CardBorder,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp) // No elevation for smooth scroll
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -508,7 +512,7 @@ fun FolderCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(CardShape)
                         .background(Destructive.copy(alpha = 0.1f))
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
