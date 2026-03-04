@@ -15,13 +15,13 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
     
     val wifiOnly = settingsRepository.wifiOnlyFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     val chargingOnly = settingsRepository.chargingOnlyFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     
     val notifications = settingsRepository.notificationsFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     fun setWifiOnly(enabled: Boolean) {
         viewModelScope.launch {
@@ -43,19 +43,19 @@ class SettingsViewModel @Inject constructor(
     
     // ============ FILE TYPE FILTERS ============
     val filterImages = settingsRepository.filterImagesFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     val filterVideos = settingsRepository.filterVideosFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     val filterDocuments = settingsRepository.filterDocumentsFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     val filterAudio = settingsRepository.filterAudioFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     
     val filterOthers = settingsRepository.filterOthersFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     
     fun setFilterImages(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setFilterImages(enabled) }
@@ -84,7 +84,7 @@ class SettingsViewModel @Inject constructor(
     
     // ============ MINIMUM FILE SIZE ============
     val minFileSize = settingsRepository.minFileSizeFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
     fun setMinFileSize(sizeBytes: Long) {
         viewModelScope.launch { settingsRepository.setMinFileSize(sizeBytes) }
@@ -96,7 +96,7 @@ class SettingsViewModel @Inject constructor(
     
     // ============ MAXIMUM FILE SIZE ============
     val maxFileSize = settingsRepository.maxFileSizeFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
     fun setMaxFileSize(sizeBytes: Long) {
         viewModelScope.launch { settingsRepository.setMaxFileSize(sizeBytes) }
@@ -108,7 +108,7 @@ class SettingsViewModel @Inject constructor(
     
     // ============ BACKUP INTERVAL ============
     val backupInterval = settingsRepository.backupIntervalFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 360L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 360L)
     
     fun setBackupInterval(minutes: Long) {
         viewModelScope.launch { settingsRepository.setBackupInterval(minutes) }
@@ -120,13 +120,13 @@ class SettingsViewModel @Inject constructor(
     
     // ============ AUTO DELETE ============
     val autoDelete = settingsRepository.autoDeleteFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
     val autoDeleteEnabledAt = settingsRepository.autoDeleteEnabledAtFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     
     val autoDeleteApplyPrevious = settingsRepository.autoDeleteApplyPreviousFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     
     fun setAutoDelete(ageMillis: Long, applyToPrevious: Boolean = false) {
         viewModelScope.launch { settingsRepository.setAutoDelete(ageMillis, applyToPrevious) }
@@ -138,7 +138,7 @@ class SettingsViewModel @Inject constructor(
     
     // ============ SAFETY CHECK ============
     val safetyCheck = settingsRepository.safetyCheckFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, true)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     
     fun setSafetyCheck(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setSafetyCheck(enabled) }
@@ -146,7 +146,7 @@ class SettingsViewModel @Inject constructor(
     
     // ============ LANGUAGE ============
     val language = settingsRepository.languageFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, "id")
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "id")
     
     fun setLanguage(langCode: String) {
         viewModelScope.launch { settingsRepository.setLanguage(langCode) }
