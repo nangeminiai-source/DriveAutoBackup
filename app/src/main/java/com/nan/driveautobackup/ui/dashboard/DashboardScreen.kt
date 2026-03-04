@@ -94,6 +94,13 @@ fun DashboardContent(
     val usageProgress = remember(storageQuota) { 
         storageQuota?.let { if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f } ?: 0f 
     }
+    
+    // Cache User Avatar string
+    val avatarLetters = remember(account?.displayName) { account?.displayName?.take(2)?.uppercase() ?: "NA" }
+    val displayUserName = remember(account?.displayName) { account?.displayName ?: "User" }
+
+    // Cache Backup Button Colors
+    val buttonDisabledColor = remember { Primary.copy(alpha = 0.7f) }
 
     // Get responsive dimensions
     val dimens = AppDimens.get()
@@ -194,7 +201,7 @@ fun DashboardContent(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = account?.displayName?.take(2)?.uppercase() ?: "NA",
+                                        text = avatarLetters,
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = dimens.bodySize
@@ -203,7 +210,7 @@ fun DashboardContent(
                                 Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = account?.displayName ?: "User",
+                                        text = displayUserName,
                                         fontSize = dimens.sectionHeaderSize,
                                         fontWeight = FontWeight.Medium,
                                         color = Foreground
@@ -228,15 +235,18 @@ fun DashboardContent(
 
                             Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
 
-                            val driveUsage = storageQuota?.usage ?: 0L
-                            val minBarFraction = 0.03f
-                            val minBackupFraction = 0.01f
-                            val displayTotalProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
-                            val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
-                            val calculatedBackupProgress = backupRatioOfUsage * displayTotalProgress
-                            val displayBackupProgress = if (totalSize > 0) {
-                                calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(displayTotalProgress)
-                            } else 0f
+                            val (displayTotalProgress, displayBackupProgress) = remember(storageQuota, totalSize, usageProgress) {
+                                val driveUsage = storageQuota?.usage ?: 0L
+                                val minBarFraction = 0.03f
+                                val minBackupFraction = 0.01f
+                                val totalProg = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                                val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
+                                val calculatedBackupProgress = backupRatioOfUsage * totalProg
+                                val backupProg = if (totalSize > 0) {
+                                    calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(totalProg)
+                                } else 0f
+                                Pair(totalProg, backupProg)
+                            }
 
                             Box(
                                 modifier = Modifier
@@ -359,7 +369,7 @@ fun DashboardContent(
                     .fillMaxWidth()
                     .height(dimens.buttonHeight),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isBackupRunning) Primary.copy(alpha = 0.7f) else Primary
+                    containerColor = if (isBackupRunning) buttonDisabledColor else Primary
                 ),
                 shape = CardShape,
                 enabled = !isBackupRunning
