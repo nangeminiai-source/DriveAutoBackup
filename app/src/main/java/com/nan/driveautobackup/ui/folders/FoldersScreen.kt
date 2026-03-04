@@ -46,6 +46,8 @@ import com.nan.driveautobackup.ui.theme.*
 // Pre-computed shapes to avoid recreation on every recomposition
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val IconShape = RoundedCornerShape(12.dp)
+private val MenuShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun FoldersScreen(
@@ -171,7 +173,7 @@ fun FoldersScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .androidx.compose.ui.draw.drawWithCache {
                         val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
@@ -185,7 +187,9 @@ fun FoldersScreen(
                                 )
                             )
                         }
-                        drawPath(path, color = primaryColor)
+                        onDrawBehind {
+                            drawPath(path, color = primaryColor)
+                        }
                     }
             ) {
                 Column(
@@ -410,7 +414,7 @@ fun FolderCard(
                     modifier = Modifier
                         .align(Alignment.CenterVertically)
                         .size(dimens.avatarSize)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(IconShape)
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
@@ -453,7 +457,7 @@ fun FolderCard(
                         tint = MutedForeground,
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(MenuShape)
                             .clickable { showMenu = true }
                             .padding(8.dp)
                     )
@@ -645,8 +649,9 @@ fun FolderCard(
                         color = Primary
                     )
                 } else {
+                    val formattedSize = remember(folder.totalSize) { formatSize(folder.totalSize) }
                     Text(
-                        text = "${folder.totalFiles} file  •  ${formatSize(folder.totalSize)}",
+                        text = "${folder.totalFiles} file  •  $formattedSize",
                         fontSize = dimens.subtitleSize,
                         color = MutedForeground
                     )
