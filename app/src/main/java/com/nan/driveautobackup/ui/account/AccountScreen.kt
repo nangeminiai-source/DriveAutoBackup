@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -137,11 +138,13 @@ fun AccountScreen(
     }
     
     // Storage values from API
-    val usageGB = storageQuota?.let { formatSize(it.usage) } ?: "..."
-    val limitGB = storageQuota?.let { formatSize(it.limit) } ?: "..."
-    val usageProgress = storageQuota?.let { 
-        if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f 
-    } ?: 0f
+    val usageGB = remember(storageQuota?.usage) { storageQuota?.let { formatSize(it.usage) } ?: "..." }
+    val limitGB = remember(storageQuota?.limit) { storageQuota?.let { formatSize(it.limit) } ?: "..." }
+    val usageProgress = remember(storageQuota) {
+        storageQuota?.let { 
+            if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f 
+        } ?: 0f
+    }
 
     // Reactive Logout Navigation
     // When user state becomes null (after signOut), automatically navigate to login
@@ -209,7 +212,7 @@ private fun AccountMainContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .drawWithCache {
                         val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
@@ -223,7 +226,9 @@ private fun AccountMainContent(
                                 )
                             )
                         }
-                        drawPath(path, color = primaryColor)
+                        onDrawBehind {
+                            drawPath(path, color = primaryColor)
+                        }
                     }
             ) {
                 Column(
@@ -257,8 +262,8 @@ private fun AccountMainContent(
                             .fillMaxWidth()
                             .padding(bottom = dimens.sectionSpacing),
                         colors = CardDefaults.cardColors(containerColor = Card),
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                        shape = CardShape,
+                        border = CardBorder,
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Row(
@@ -324,8 +329,8 @@ private fun AccountMainContent(
                     .fillMaxWidth()
                     .padding(bottom = dimens.sectionSpacing),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -442,11 +447,17 @@ private fun AccountMainContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
+                        // Cached values to avoid formatSize recomposition
+                        val formattedTotalSizeText = remember(totalSize) { formatSize(totalSize) }
+                        val formattedLainnyaSizeText = remember(driveUsage, totalSize) {
+                            val lainnyaSize = if (driveUsage > totalSize) driveUsage - totalSize else 0L
+                            formatSize(lainnyaSize)
+                        }
+                        
                         // Backup = file yang di-backup dari app ini
-                        StorageItem(color = Primary, value = formatSize(totalSize), label = "Backup")
+                        StorageItem(color = Primary, value = formattedTotalSizeText, label = "Backup")
                         // Lainnya = total Drive usage - Backup size (Drive, Gmail, dll)
-                        val lainnyaSize = if (driveUsage > totalSize) driveUsage - totalSize else 0L
-                        StorageItem(color = MutedForeground, value = formatSize(lainnyaSize), label = AppStrings.other)
+                        StorageItem(color = MutedForeground, value = formattedLainnyaSizeText, label = AppStrings.other)
                     }
                 }
             }
@@ -460,8 +471,8 @@ private fun AccountMainContent(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.padding(dimens.cardPadding)) {
@@ -494,8 +505,9 @@ private fun AccountMainContent(
                             modifier = Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val totalStatsText = remember(totalSize) { formatSize(totalSize) }
                             Text(
-                                text = formatSize(totalSize),
+                                text = totalStatsText,
                                 fontSize = dimens.statNumberSize,
                                 fontWeight = FontWeight.Bold,
                                 color = Foreground
@@ -556,8 +568,8 @@ private fun AccountMainContent(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = Card),
-                shape = RoundedCornerShape(8.dp),
-                border = androidx.compose.foundation.BorderStroke(0.5.dp, Border),
+                shape = CardShape,
+                border = CardBorder,
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column {
