@@ -41,6 +41,8 @@ import com.nan.driveautobackup.ui.legal.*
 
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val ProgressBarShape = RoundedCornerShape(4.dp)
+private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 @Composable
 fun AccountScreen(
@@ -72,7 +74,7 @@ fun AccountScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(dimens.dialogPadding),
-                shape = RoundedCornerShape(8.dp),
+                shape = CardShape,
                 colors = CardDefaults.cardColors(containerColor = Card),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
@@ -100,7 +102,7 @@ fun AccountScreen(
                         OutlinedButton(
                             onClick = { showLogoutDialog = false },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = CardShape,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedForeground)
                         ) {
                             Text(AppStrings.cancel, fontSize = dimens.buttonTextSize)
@@ -113,7 +115,7 @@ fun AccountScreen(
                             },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),
                             colors = ButtonDefaults.buttonColors(containerColor = Destructive),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = CardShape
                         ) {
                             Text(AppStrings.logout, color = Color.White, fontSize = dimens.buttonTextSize)
                         }
@@ -211,7 +213,7 @@ private fun AccountMainContent(
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
-        item {
+        item(key = "header") {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,7 +257,7 @@ private fun AccountMainContent(
                             text = AppStrings.accountSubtitle,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = SubtitleWhite
                         )
                     }
 
@@ -281,7 +283,7 @@ private fun AccountMainContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = account?.displayName?.take(2)?.uppercase() ?: "NA",
+                                    text = remember(account?.displayName) { account?.displayName?.take(2)?.uppercase() ?: "NA" },
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = dimens.sectionHeaderSize
@@ -290,13 +292,13 @@ private fun AccountMainContent(
                             Spacer(modifier = Modifier.width(dimens.sectionSpacing))
                             Column {
                                 Text(
-                                    text = account?.displayName ?: "John Doe",
+                                    text = remember(account?.displayName) { account?.displayName ?: "John Doe" },
                                     fontSize = dimens.bodySize,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Foreground
                                 )
                                 Text(
-                                    text = account?.email ?: "johndoe@gmail.com",
+                                    text = remember(account?.email) { account?.email ?: "johndoe@gmail.com" },
                                     fontSize = dimens.subtitleSize,
                                     color = MutedForeground,
                                     maxLines = 1,
@@ -400,27 +402,23 @@ private fun AccountMainContent(
                     // Progress bar - segmented: Backup (green) + Otther (dark gray)
                     // driveUsage is a parameter of this function, use it directly
                     
-                    // 1. Min Bar Width (3%) - The "Container" for small usage
-                    val minBarFraction = 0.03f
-                    val minBackupFraction = 0.01f
-                    
-                    // 2. Calculate Total Display Width (Boosted to 3% if needed)
-                    val displayTotalProgress = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
-                    
-                    // 3. Calculate Backup Width PROPORTIONALLY inside the boosted container
-                    val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
-                    val calculatedBackupProgress = backupRatioOfUsage * displayTotalProgress
-                    
-                    // 4. Final Backup Display (Boosted to 1% min, but never exceed Total)
-                    val displayBackupProgress = if (totalSize > 0) {
-                        calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(displayTotalProgress)
-                    } else 0f
+                    val (displayTotalProgress, displayBackupProgress) = remember(usageProgress, driveUsage, totalSize) {
+                        val minBarFraction = 0.03f
+                        val minBackupFraction = 0.01f
+                        val totalProg = if (usageProgress > 0f) usageProgress.coerceAtLeast(minBarFraction) else 0f
+                        val backupRatioOfUsage = if (driveUsage > 0) totalSize.toFloat() / driveUsage.toFloat() else 0f
+                        val calculatedBackupProgress = backupRatioOfUsage * totalProg
+                        val backupProg = if (totalSize > 0) {
+                            calculatedBackupProgress.coerceAtLeast(minBackupFraction).coerceAtMost(totalProg)
+                        } else 0f
+                        Pair(totalProg, backupProg)
+                    }
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(ProgressBarShape)
                             .background(Muted)
                     ) {
                         // Layer 1: Total usage (Backup + Others) in dark gray
@@ -467,7 +465,7 @@ private fun AccountMainContent(
         }
 
         // ============ STATISTIK BACKUP CARD ============
-        item {
+        item(key = "backup_stats") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
@@ -564,7 +562,7 @@ private fun AccountMainContent(
         }
 
         // ============ MENU ITEMS CARD ============
-        item {
+        item(key = "menu_items") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
@@ -625,14 +623,14 @@ private fun AccountMainContent(
         }
 
         // ============ LOGOUT BUTTON ============
-        item {
+        item(key = "logout_button") {
             Card(
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
                     .fillMaxWidth()
                     .clickable { onLogoutClick() },
                 colors = CardDefaults.cardColors(containerColor = Destructive),
-                shape = RoundedCornerShape(8.dp)
+                shape = CardShape
             ) {
                 Row(
                     modifier = Modifier
@@ -659,7 +657,7 @@ private fun AccountMainContent(
         }
 
         // ============ FOOTER ============
-        item {
+        item(key = "footer") {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "DriveAutoBackup v1.0.0 • Made with ❤️",

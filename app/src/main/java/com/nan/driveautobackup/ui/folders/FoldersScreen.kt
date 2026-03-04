@@ -49,6 +49,7 @@ private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val IconShape = RoundedCornerShape(12.dp)
 private val MenuShape = RoundedCornerShape(20.dp)
+private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 @Composable
 fun FoldersScreen(
@@ -214,7 +215,7 @@ fun FoldersScreen(
                             text = AppStrings.foldersSubtitle,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = SubtitleWhite
                         )
                     }
 

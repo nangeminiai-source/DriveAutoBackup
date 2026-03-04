@@ -46,12 +46,13 @@ import com.nan.driveautobackup.ui.folders.FoldersViewModel
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.util.BatteryOptimizationHelper
 
-// Pre-computed shapes to avoid recreation on every recomposition
 private val CardShape = RoundedCornerShape(8.dp)
 private val IconShape = RoundedCornerShape(12.dp)
 private val SmallIconShape = RoundedCornerShape(8.dp)
 private val ProgressBarShape = RoundedCornerShape(4.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val PrimaryLight20 = Primary.copy(alpha = 0.2f)
+private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 @Composable
 fun DashboardContent(
@@ -162,7 +163,7 @@ fun DashboardContent(
                             text = AppStrings.dashboardSubheader,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = SubtitleWhite
                         )
                     }
 
@@ -293,7 +294,7 @@ fun DashboardContent(
                             modifier = Modifier
                                 .size(dimens.iconContainerSizeSmall)
                                 .clip(SmallIconShape)
-                                .background(Primary.copy(alpha = 0.2f)),
+                                .background(PrimaryLight20),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -331,7 +332,7 @@ fun DashboardContent(
                             modifier = Modifier
                                 .size(dimens.iconContainerSizeSmall)
                                 .clip(SmallIconShape)
-                                .background(Primary.copy(alpha = 0.2f)),
+                                .background(PrimaryLight20),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

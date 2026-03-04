@@ -48,6 +48,7 @@ import java.util.*
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val FilterTabShape = RoundedCornerShape(20.dp)
+private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
 
 // Data class for grouped logs
 data class DateGroup(
@@ -160,7 +161,7 @@ fun HistoryScreen(
                             text = AppStrings.historySubtitle,
                             fontSize = dimens.bodySize,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = SubtitleWhite
                         )
                     }
 
