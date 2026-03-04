@@ -78,6 +78,9 @@ fun DashboardContent(
     // Cache ONLY enabled folders for display (filter isEnabled = true first)
     val displayFolders = remember(folders) { folders.filter { it.isEnabled }.take(3) }
     
+    // Cache recent logs for display
+    val recentLogsToShow = remember(recentLogs) { recentLogs.take(5) }
+    
     // Cache formatted values to reduce recomposition
     val formattedTotalSize = remember(totalSize) { formatSize(totalSize) }
     val totalFilesText = remember(totalFiles) { totalFiles.toString() }
@@ -531,7 +534,7 @@ fun DashboardContent(
         }
         
         // ============ AKTIVITAS TERAKHIR ============
-        if (recentLogs.isNotEmpty()) {
+        if (recentLogsToShow.isNotEmpty()) {
             item(key = "activity_header") {
                 Text(
                     text = AppStrings.recentActivity,
@@ -541,10 +544,6 @@ fun DashboardContent(
                     modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(top = dimens.sectionSpacing, bottom = dimens.itemSpacing)
                 )
             }
-            
-            // Cache logs outside items to avoid recalculation
-            val logsToShow = remember(recentLogs) { recentLogs.take(5) }
-            val logsCount = logsToShow.size
             
             // Render all recent activities in a single Card to match AccountScreen styling
             item(key = "activity_list") {
@@ -558,9 +557,9 @@ fun DashboardContent(
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column {
-                        logsToShow.forEachIndexed { index, log ->
+                        recentLogsToShow.forEachIndexed { index, log ->
                             ActivityRowInCard(log = log)
-                            if (index < logsToShow.lastIndex) {
+                            if (index < recentLogsToShow.lastIndex) {
                                 Divider(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                     color = Border
