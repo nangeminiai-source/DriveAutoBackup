@@ -255,35 +255,7 @@ fun FolderSettingsScreen(
                     )
                 }
             }
-            
-            // Info card
-            if (useGlobal) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = SuccessLight),
-                    shape = RoundedCornerShape(8.dp),
-                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(dimens.cardPaddingSmall),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_check_circle),
-                            contentDescription = null,
-                            tint = Success,
-                            modifier = Modifier.size(dimens.iconSizeSmall)
-                        )
-                        Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
-                        Text(
-                            text = AppStrings.useGlobalSettingsDesc,
-                            fontSize = dimens.subtitleSize,
-                            lineHeight = dimens.subtitleLineHeight,
-                            color = Foreground
-                        )
-                    }
-                }
-            }
+
         }
         
         // Save button (bottom, always visible)
