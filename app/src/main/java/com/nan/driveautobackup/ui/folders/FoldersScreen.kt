@@ -534,7 +534,7 @@ fun FolderCard(
                         painter = painterResource(id = R.drawable.ic_settings),
                         contentDescription = null,
                         tint = summaryColor,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(12.dp).offset(y = (-1).dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
@@ -598,7 +598,7 @@ fun FolderCard(
                         painter = painterResource(id = R.drawable.ic_trash),
                         contentDescription = null,
                         tint = summaryColor,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(12.dp).offset(y = (-1).dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
