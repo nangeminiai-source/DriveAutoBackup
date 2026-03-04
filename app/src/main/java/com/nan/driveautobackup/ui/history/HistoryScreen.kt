@@ -44,9 +44,9 @@ import com.nan.driveautobackup.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
 
-// Pre-computed shapes to avoid recreation on every recomposition
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+private val FilterTabShape = RoundedCornerShape(20.dp)
 
 // Data class for grouped logs
 data class DateGroup(
@@ -119,7 +119,7 @@ fun HistoryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .androidx.compose.ui.draw.drawWithCache {
                         val greenHeight = (screenHeightDp * 0.18f).toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
@@ -133,7 +133,9 @@ fun HistoryScreen(
                                 )
                             )
                         }
-                        drawPath(path, color = primaryColor)
+                        onDrawBehind {
+                            drawPath(path, color = primaryColor)
+                        }
                     }
             ) {
                 Column(
@@ -227,7 +229,7 @@ fun HistoryScreen(
                     val isSelected = selectedFilter == filter
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(FilterTabShape)
                             .background(if (isSelected) Foreground else Card)
                             .clickable { selectedFilter = filter }
                             .padding(horizontal = dimens.cardPadding, vertical = dimens.itemSpacingSmall)
@@ -454,9 +456,9 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
     
     // Cached values
     val fileSizeText = remember(log.fileSize) { formatSize(log.fileSize) }
-    val timeText = remember(log.timestamp) {
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(log.timestamp))
-    }
+    // Cached formatters
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val timeText = remember(log.timestamp) { timeFormat.format(Date(log.timestamp)) }
     
     Column {
         Row(
