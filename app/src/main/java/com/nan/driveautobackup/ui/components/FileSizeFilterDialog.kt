@@ -298,7 +298,7 @@ fun FileSizeFilterDialog(
                                 fontSize = dimens.captionSize,
                                 color = androidx.compose.ui.graphics.Color(0xFFE53935),
                                 modifier = androidx.compose.ui.Modifier.padding(
-                                    start = dimens.iconContainerSize, top = 4.dp
+                                    top = 4.dp
                                 )
                             )
                         }
