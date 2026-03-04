@@ -39,6 +39,9 @@ import com.nan.driveautobackup.ui.main.MainScreenState
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 
+private val CardShape = RoundedCornerShape(8.dp)
+private val CardBorder = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
+
 @Composable
 fun AccountScreen(
     onLogout: () -> Unit,
