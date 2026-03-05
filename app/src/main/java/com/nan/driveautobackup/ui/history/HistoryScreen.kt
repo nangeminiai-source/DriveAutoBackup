@@ -146,7 +146,7 @@ fun HistoryScreen(
                         .padding(
                             start = dimens.screenPaddingHorizontal,
                             end = dimens.screenPaddingHorizontal,
-                            top = dimens.screenPaddingTop
+                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + dimens.screenPaddingTop
                         )
                 ) {
                     // Header

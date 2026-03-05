@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.legal
 
+import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,13 +11,16 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.nan.driveautobackup.ui.theme.*
 
 /**
@@ -30,11 +35,26 @@ fun StickyLegalHeader(
     backgroundColor: Color = Background
 ) {
     val dimens = AppDimens.get()
+    
+    // Set status bar icon color for legal screens:
+    // Light mode → dark icons (on white/light background)
+    // Dark mode → light icons (on dark background)
+    val view = LocalView.current
+    val isDarkTheme = LocalAppColors.current == DarkAppColors
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDarkTheme
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(backgroundColor)
+            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier

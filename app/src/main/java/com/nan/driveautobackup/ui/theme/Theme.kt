@@ -61,20 +61,16 @@ fun DriveAutoBackupTheme(
         SideEffect {
             val window = (view.context as Activity).window
             
-            if (darkTheme) {
-                // Dark mode: green status bar with white icons
-                window.statusBarColor = DarkAppColors.primaryDark.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
-                }
-            } else {
-                // Light mode: green status bar with white icons (same as before)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    window.statusBarColor = LightAppColors.primary.toArgb()
-                    WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
-                } else {
-                    window.statusBarColor = LightAppColors.primary.toArgb()
-                }
+            // Enable edge-to-edge: content draws behind status bar
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            
+            // Transparent status bar — background color comes from screen content
+            window.statusBarColor = Color.Transparent.toArgb()
+            
+            // Default: white status bar icons (for green-header main screens)
+            // Legal/overlay screens override this per-screen
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
             }
         }
     }
