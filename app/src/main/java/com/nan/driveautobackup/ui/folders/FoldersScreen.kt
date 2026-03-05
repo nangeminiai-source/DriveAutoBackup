@@ -2,6 +2,8 @@ package com.nan.driveautobackup.ui.folders
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -172,6 +175,9 @@ fun FoldersScreen(
 
     // Box wrapper for StatusBarScrollEffect overlay
     Box(modifier = modifier.fillMaxSize()) {
+    // Disable overscroll glow effect (no top/bottom edge glow)
+    @OptIn(ExperimentalFoundationApi::class)
+    CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
     // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
         state = lazyListState,
@@ -359,6 +365,7 @@ fun FoldersScreen(
             }
         }
     }
+    } // CompositionLocalProvider
     
     // Status bar overlay — animates green → background based on scroll
     StatusBarScrollEffect(
