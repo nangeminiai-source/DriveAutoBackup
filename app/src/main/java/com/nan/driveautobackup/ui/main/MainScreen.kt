@@ -237,10 +237,13 @@ fun MainScreen(
         }
     ) { paddingValues ->
         // ============ INSTANT TAB SWITCH (no Pager, no animation) ============
+        // Only apply BOTTOM padding (for bottom nav bar).
+        // Skip top padding so green headers can extend behind transparent status bar.
+        // Each screen handles its own status bar inset internally.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(bottom = paddingValues.calculateBottomPadding())
         ) {
             when (selectedTab) {
                 0 -> DashboardContent(
