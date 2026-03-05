@@ -1,7 +1,5 @@
 package com.nan.driveautobackup.ui.main
 
-import android.app.Activity
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -24,7 +21,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.ui.auth.AuthViewModel
@@ -162,18 +158,8 @@ fun MainScreen(
         MainScreenState.lastSelectedPage = selectedTab
     }
     
-    // Reset status bar icons to white when returning from legal screens
-    // (legal screens set them to dark/light based on theme)
-    val view = LocalView.current
-    val isLegalOverlayOpen = legalScreenStack.isNotEmpty()
-    if (!view.isInEditMode) {
-        SideEffect {
-            if (!isLegalOverlayOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val window = (view.context as Activity).window
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
-            }
-        }
-    }
+    // Status bar icon color is now handled by StatusBarScrollEffect in each screen
+    // based on actual scroll position — no global reset needed
     
     // ============ BACK HANDLER ============
     val isNotOnHomePage by remember { derivedStateOf { selectedTab != 0 } }
