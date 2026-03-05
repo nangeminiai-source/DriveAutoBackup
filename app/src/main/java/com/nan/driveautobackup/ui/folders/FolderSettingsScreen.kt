@@ -131,6 +131,7 @@ fun FolderSettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Background)
+            .navigationBarsPadding()
     ) {
         // Sticky header - same as SecurityPrivacyScreen
         StickyLegalHeader(

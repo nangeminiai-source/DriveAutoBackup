@@ -39,6 +39,7 @@ fun NotificationSettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Background)
+            .navigationBarsPadding()
     ) {
         // Sticky header - always visible
         StickyLegalHeader(

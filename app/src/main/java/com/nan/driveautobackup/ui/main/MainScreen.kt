@@ -275,6 +275,7 @@ fun MainScreen(
 
     AnimatedContent(
         targetState = legalScreenStack.lastOrNull(),
+        modifier = Modifier.zIndex(10f),
         transitionSpec = {
             when {
                 // Opening first screen: slide in from right

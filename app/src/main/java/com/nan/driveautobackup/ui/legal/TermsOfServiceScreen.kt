@@ -31,6 +31,7 @@ fun TermsOfServiceScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Card)
+            .navigationBarsPadding()
     ) {
         // Sticky header - always visible
         StickyLegalHeader(
