@@ -38,6 +38,7 @@ import com.nan.driveautobackup.ui.settings.SettingsViewModel
 import com.nan.driveautobackup.ui.main.MainScreenState
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
@@ -204,12 +205,19 @@ private fun AccountMainContent(
     // Capture Primary color for drawBehind lambda
     val primaryColor = Primary
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f
+    val isDarkTheme = LocalAppColors.current == DarkAppColors
+    val backgroundColor = Background
+    val lazyListState = rememberLazyListState()
 
+    // Box wrapper for StatusBarScrollEffect overlay
+    Box(modifier = modifier.fillMaxSize()) {
     // LazyColumn - no horizontal/top padding so green background can go edge-to-edge
     LazyColumn(
-        modifier = modifier
+        state = lazyListState,
+        modifier = Modifier
             .fillMaxSize()
-            .background(Background),
+            .background(backgroundColor),
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
@@ -668,6 +676,16 @@ private fun AccountMainContent(
             )
         }
     }
+    
+    // Status bar overlay — animates green → background based on scroll
+    StatusBarScrollEffect(
+        lazyListState = lazyListState,
+        greenHeightDp = greenHeightDp,
+        startColor = primaryColor,
+        endColor = backgroundColor,
+        isDarkTheme = isDarkTheme
+    )
+    } // Box
 }
 
 @Composable

@@ -41,7 +41,9 @@ import com.nan.driveautobackup.R
 import com.nan.driveautobackup.data.local.UploadLog
 import com.nan.driveautobackup.data.local.UploadStatus
 import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
+import com.nan.driveautobackup.ui.components.StatusBarScrollEffect
 import com.nan.driveautobackup.ui.theme.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -109,11 +111,18 @@ fun HistoryScreen(
     val dimens = AppDimens.get()
     val primaryColor = Primary
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f
+    val isDarkTheme = LocalAppColors.current == DarkAppColors
+    val backgroundColor = Background
+    val lazyListState = rememberLazyListState()
     
+    // Box wrapper for StatusBarScrollEffect overlay
+    Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier
+        state = lazyListState,
+        modifier = Modifier
             .fillMaxSize()
-            .background(Background),
+            .background(backgroundColor),
         contentPadding = PaddingValues(bottom = dimens.screenPaddingBottom)
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
@@ -295,6 +304,16 @@ fun HistoryScreen(
             }
         }
     }
+    
+    // Status bar overlay — animates green → background based on scroll
+    StatusBarScrollEffect(
+        lazyListState = lazyListState,
+        greenHeightDp = greenHeightDp,
+        startColor = primaryColor,
+        endColor = backgroundColor,
+        isDarkTheme = isDarkTheme
+    )
+    } // Box
 }
 
 @Composable
