@@ -50,46 +50,56 @@ fun TermsOfServiceScreen(
                 bottom = dimens.screenPaddingBottom
             )
         ) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = dimens.sectionSpacing)
-                ) {
-                    
-                    // Pendahuluan
-                    LegalParagraph(AppStrings.tosIntro)
-                    
-                    // Section 1
+            // Pendahuluan
+            item(key = "intro") {
+                LegalParagraph(AppStrings.tosIntro)
+            }
+            
+            // Section 1
+            item(key = "s1") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection1Title)
                     LegalParagraph(AppStrings.tosSection1Desc)
-                    
-                    // Section 2
+                }
+            }
+            
+            // Section 2
+            item(key = "s2") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection2Title)
                     LegalParagraph(AppStrings.tosSection2Desc)
-                    
                     LegalBulletPoint(AppStrings.tosSection2Bullet1)
                     LegalBulletPoint(AppStrings.tosSection2Bullet2)
                     LegalBulletPoint(AppStrings.tosSection2Bullet3)
-                    
-                    // Section 3
+                }
+            }
+            
+            // Section 3
+            item(key = "s3") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection3Title)
                     LegalParagraph(AppStrings.tosSection3Desc)
-                    
                     LegalBulletPoint(AppStrings.tosSection3Bullet1)
                     LegalBulletPoint(AppStrings.tosSection3Bullet2)
                     LegalBulletPoint(AppStrings.tosSection3Bullet3)
-                    
-                    // Section 4
+                }
+            }
+            
+            // Section 4
+            item(key = "s4") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection4Title)
                     LegalParagraph(AppStrings.tosSection4Desc)
-                    
                     LegalBulletPoint(AppStrings.tosSection4Bullet1)
                     LegalBulletPoint(AppStrings.tosSection4Bullet2)
                     LegalBulletPoint(AppStrings.tosSection4Bullet3)
                     LegalBulletPoint(AppStrings.tosSection4Bullet4)
-                    
-                    // Section 5
+                }
+            }
+            
+            // Section 5
+            item(key = "s5") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection5Title)
                     
                     Card(
@@ -117,32 +127,50 @@ fun TermsOfServiceScreen(
                     Spacer(modifier = Modifier.height(dimens.itemSpacing))
                     
                     LegalParagraph(AppStrings.tosSection5Desc)
-                    
                     LegalBulletPoint(AppStrings.tosSection5Bullet1)
                     LegalBulletPoint(AppStrings.tosSection5Bullet2)
                     LegalBulletPoint(AppStrings.tosSection5Bullet3)
                     LegalBulletPoint(AppStrings.tosSection5Bullet4)
-                    
-                    // Section 6
+                }
+            }
+            
+            // Section 6
+            item(key = "s6") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection6Title)
                     LegalParagraph(AppStrings.tosSection6Desc)
-                    
                     LegalBulletPoint(AppStrings.tosSection6Bullet1)
                     LegalBulletPoint(AppStrings.tosSection6Bullet2)
-                    
-                    // Section 7
+                }
+            }
+            
+            // Section 7
+            item(key = "s7") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection7Title)
                     LegalParagraph(AppStrings.tosSection7Desc)
-                    
-                    // Section 8
+                }
+            }
+            
+            // Section 8
+            item(key = "s8") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection8Title)
                     LegalParagraph(AppStrings.tosSection8Desc)
-                    
-                    // Section 9
+                }
+            }
+            
+            // Section 9
+            item(key = "s9") {
+                Column {
                     LegalSectionHeader(AppStrings.tosSection9Title)
                     LegalParagraph(AppStrings.tosSection9Desc)
-                    
-                    // Section 10
+                }
+            }
+            
+            // Section 10
+            item(key = "s10") {
+                Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
                     LegalSectionHeader(AppStrings.tosSection10Title)
                     LegalParagraph(AppStrings.tosSection10Desc)
                     
