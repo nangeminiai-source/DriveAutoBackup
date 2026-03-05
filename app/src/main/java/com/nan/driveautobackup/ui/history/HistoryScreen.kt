@@ -311,6 +311,7 @@ fun HistoryScreen(
             }
         }
     }
+    } // CompositionLocalProvider
     
     // Status bar overlay — animates green → background based on scroll
     StatusBarScrollEffect(
