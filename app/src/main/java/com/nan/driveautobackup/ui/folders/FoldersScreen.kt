@@ -165,7 +165,7 @@ fun FoldersScreen(
     val primaryColor = Primary
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f
+    val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f + statusBarTop.value
     val isDarkTheme = LocalAppColors.current == DarkAppColors
     val backgroundColor = Background
     val lazyListState = rememberLazyListState()
