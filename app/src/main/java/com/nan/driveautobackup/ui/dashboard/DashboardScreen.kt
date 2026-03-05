@@ -112,6 +112,7 @@ fun DashboardContent(
     // Capture Primary color for drawBehind lambda
     val primaryColor = Primary
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f
     val isDarkTheme = LocalAppColors.current == DarkAppColors
     val backgroundColor = Background
@@ -133,8 +134,8 @@ fun DashboardContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawWithCache {
-                        // Draw green curved background covering ~55% of this item
-                        val greenHeight = (screenHeightDp * 0.18f).toPx()
+                        // Draw green curved background — add statusBar height so visible area matches pre-edge-to-edge
+                        val greenHeight = (screenHeightDp * 0.18f).toPx() + statusBarTop.toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(

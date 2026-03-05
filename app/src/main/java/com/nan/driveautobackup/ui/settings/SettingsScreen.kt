@@ -173,6 +173,7 @@ fun SettingsScreen(
     val dimens = AppDimens.get()
     val primaryColor = Primary
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f
     val isDarkTheme = LocalAppColors.current == DarkAppColors
     val backgroundColor = Background
@@ -194,7 +195,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawWithCache {
-                        val greenHeight = (screenHeightDp * 0.18f).toPx()
+                        val greenHeight = (screenHeightDp * 0.18f).toPx() + statusBarTop.toPx()
                         val cornerRadiusPx = 32.dp.toPx()
                         val path = Path().apply {
                             addRoundRect(
