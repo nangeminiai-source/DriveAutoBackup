@@ -18,8 +18,12 @@ import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.data.repository.FolderRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -426,7 +430,7 @@ class BackupWorker @AssistedInject constructor(
                                     // Persist progress to DB asynchronously (best-effort, non-blocking)
                                     // Resume system always queries Google for actual byte offset on restart,
                                     // so missing an update here is harmless.
-                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
+                                    CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
                                         try {
                                             resumeSessionDao.getByPath(filePath)?.let { session ->
                                                 resumeSessionDao.upsert(session.copy(bytesUploaded = bytesUploaded))
