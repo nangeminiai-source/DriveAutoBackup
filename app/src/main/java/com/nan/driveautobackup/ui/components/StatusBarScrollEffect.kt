@@ -70,15 +70,15 @@ fun StatusBarScrollEffect(
     val overlayColor = lerp(startColor, endColor, animatedProgress)
 
     // Status bar icon color: switch at 50% progress
+    // Only update when the value actually changes to avoid per-frame Binder IPC
+    val useLightIcons = if (animatedProgress > 0.5f) !isDarkTheme else false
     val view = LocalView.current
-    if (!view.isInEditMode) {
+    val lastLightIcons = remember { mutableStateOf(useLightIcons) }
+    if (!view.isInEditMode && useLightIcons != lastLightIcons.value) {
+        lastLightIcons.value = useLightIcons
         SideEffect {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val window = (view.context as Activity).window
-                // When progress > 0.5: use theme-appropriate icons
-                // Light theme → dark icons; Dark theme → light icons
-                // When progress <= 0.5: white icons on green background
-                val useLightIcons = if (animatedProgress > 0.5f) !isDarkTheme else false
                 WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = useLightIcons
             }
         }

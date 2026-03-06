@@ -57,6 +57,37 @@ class SettingsRepository @Inject constructor(
         private val THEME_KEY = stringPreferencesKey("app_theme")
     }
     
+    /**
+     * All backup filter settings in one object.
+     * Read once from DataStore instead of 7 individual reads.
+     */
+    data class BackupSettings(
+        val filterImages: Boolean,
+        val filterVideos: Boolean,
+        val filterDocuments: Boolean,
+        val filterAudio: Boolean,
+        val filterOthers: Boolean,
+        val minFileSize: Long,
+        val maxFileSize: Long
+    )
+    
+    /**
+     * Read all backup-related settings in a single DataStore read.
+     * Used by BackupWorker to avoid 7 separate dataStore.data.first() calls per folder.
+     */
+    suspend fun getAllBackupSettings(): BackupSettings {
+        val prefs = context.dataStore.data.first()
+        return BackupSettings(
+            filterImages = prefs[FILTER_IMAGES_KEY] ?: true,
+            filterVideos = prefs[FILTER_VIDEOS_KEY] ?: true,
+            filterDocuments = prefs[FILTER_DOCUMENTS_KEY] ?: true,
+            filterAudio = prefs[FILTER_AUDIO_KEY] ?: false,
+            filterOthers = prefs[FILTER_OTHERS_KEY] ?: false,
+            minFileSize = prefs[MIN_FILE_SIZE_KEY] ?: 0L,
+            maxFileSize = prefs[MAX_FILE_SIZE_KEY] ?: 0L
+        )
+    }
+    
     // ============ WIFI ONLY ============
     val wifiOnlyFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[WIFI_ONLY_KEY] ?: true // Default: true (safe default)

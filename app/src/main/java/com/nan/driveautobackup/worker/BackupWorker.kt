@@ -122,13 +122,16 @@ class BackupWorker @AssistedInject constructor(
         // Safety Check is ALWAYS enabled (hardened for SaaS - never risk data loss)
         val safetyCheckEnabled = true
         
-        // Count total files to upload for progress bar
+        // Read all global backup settings once (single DataStore read instead of 7 per folder)
+        val globalSettings = settingsRepository.getAllBackupSettings()
+        
+        // Progress tracking: starts at 0, incremented dynamically as files are discovered
         totalFilesToUpload = 0
         currentFileIndex = 0
         
         // Fetch valid persisted URIs once before loop
         val persistedUris = applicationContext.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
-        
+
         for (folder in enabledFolders) {
             try {
                 // Pre-check SAF permission
@@ -150,37 +153,8 @@ class BackupWorker @AssistedInject constructor(
                     failCount++
                     continue
                 }
-
-                val uri = Uri.parse(folder.uriString)
-                val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
                 
-                // Resolve per-folder filters for accurate count
-                val fi: Boolean; val fv: Boolean; val fd: Boolean; val fa: Boolean; val fo: Boolean
-                val minS: Long; val maxS: Long
-                if (!folder.useGlobalSettings) {
-                    fi = folder.filterImages ?: settingsRepository.getFilterImages()
-                    fv = folder.filterVideos ?: settingsRepository.getFilterVideos()
-                    fd = folder.filterDocuments ?: settingsRepository.getFilterDocuments()
-                    fa = folder.filterAudio ?: settingsRepository.getFilterAudio()
-                    fo = folder.filterOthers ?: settingsRepository.getFilterOthers()
-                    minS = folder.minFileSize ?: settingsRepository.getMinFileSize()
-                    maxS = folder.maxFileSize ?: settingsRepository.getMaxFileSize()
-                } else {
-                    fi = settingsRepository.getFilterImages()
-                    fv = settingsRepository.getFilterVideos()
-                    fd = settingsRepository.getFilterDocuments()
-                    fa = settingsRepository.getFilterAudio()
-                    fo = settingsRepository.getFilterOthers()
-                    minS = settingsRepository.getMinFileSize()
-                    maxS = settingsRepository.getMaxFileSize()
-                }
-                totalFilesToUpload += countFilesRecursive(docDir, fi, fv, fd, fa, fo, minS, maxS)
-            } catch (e: Exception) { }
-        }
-
-        for (folder in enabledFolders) {
-            try {
-                // Secondary check inside backup loop (in case it was disabled in the counting loop)
+                // Secondary check inside backup loop (in case it was disabled)
                 val refreshedFolders = folderRepository.getAllFolders().first()
                 val refreshedFolder = refreshedFolders.find { it.uriString == folder.uriString }
                 if (refreshedFolder?.isEnabled != true) continue
@@ -194,7 +168,7 @@ class BackupWorker @AssistedInject constructor(
                 // ============ RECURSIVE BACKUP ============
                 // Resolve per-folder auto-delete: use folder's custom setting if not global
                 val folderAutoDeleteAge = if (refreshedFolder.useGlobalSettings) autoDeleteAge else (refreshedFolder.autoDeleteAge ?: autoDeleteAge)
-                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, folderAutoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, refreshedFolder)
+                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, folderAutoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, refreshedFolder, globalSettings)
                 
                 // Check for pause signal (network went down)
                 if (s == -1 && f == -1) {
@@ -229,13 +203,14 @@ class BackupWorker @AssistedInject constructor(
         autoDeleteEnabledAt: Long,
         autoDeleteApplyPrevious: Boolean,
         safetyCheckEnabled: Boolean,
-        backupFolder: BackupFolder? = null
+        backupFolder: BackupFolder? = null,
+        globalSettings: com.nan.driveautobackup.data.repository.SettingsRepository.BackupSettings? = null
     ): Pair<Int, Int> {
         val fileList = docDir.listFiles()
         var success = 0
         var failed = 0
         
-        // Read filter settings: per-folder if custom, global if global mode
+        // Read filter settings using cached globalSettings (single DataStore read)
         val filterImages: Boolean
         val filterVideos: Boolean
         val filterDocuments: Boolean
@@ -244,17 +219,27 @@ class BackupWorker @AssistedInject constructor(
         val minFileSize: Long
         val maxFileSize: Long
         
+        val gs = globalSettings  // Local reference for smart cast
         if (backupFolder != null && !backupFolder.useGlobalSettings) {
-            // Per-folder custom settings (fallback to global if null)
-            filterImages = backupFolder.filterImages ?: settingsRepository.getFilterImages()
-            filterVideos = backupFolder.filterVideos ?: settingsRepository.getFilterVideos()
-            filterDocuments = backupFolder.filterDocuments ?: settingsRepository.getFilterDocuments()
-            filterAudio = backupFolder.filterAudio ?: settingsRepository.getFilterAudio()
-            filterOthers = backupFolder.filterOthers ?: settingsRepository.getFilterOthers()
-            minFileSize = backupFolder.minFileSize ?: settingsRepository.getMinFileSize()
-            maxFileSize = backupFolder.maxFileSize ?: settingsRepository.getMaxFileSize()
+            // Per-folder custom settings (fallback to global from cached settings)
+            filterImages = backupFolder.filterImages ?: gs?.filterImages ?: true
+            filterVideos = backupFolder.filterVideos ?: gs?.filterVideos ?: true
+            filterDocuments = backupFolder.filterDocuments ?: gs?.filterDocuments ?: true
+            filterAudio = backupFolder.filterAudio ?: gs?.filterAudio ?: false
+            filterOthers = backupFolder.filterOthers ?: gs?.filterOthers ?: false
+            minFileSize = backupFolder.minFileSize ?: gs?.minFileSize ?: 0L
+            maxFileSize = backupFolder.maxFileSize ?: gs?.maxFileSize ?: 0L
+        } else if (gs != null) {
+            // Global settings from cached object (no DataStore read)
+            filterImages = gs.filterImages
+            filterVideos = gs.filterVideos
+            filterDocuments = gs.filterDocuments
+            filterAudio = gs.filterAudio
+            filterOthers = gs.filterOthers
+            minFileSize = gs.minFileSize
+            maxFileSize = gs.maxFileSize
         } else {
-            // Global settings (existing behavior)
+            // Fallback (shouldn't happen when called from doWork)
             filterImages = settingsRepository.getFilterImages()
             filterVideos = settingsRepository.getFilterVideos()
             filterDocuments = settingsRepository.getFilterDocuments()
@@ -278,8 +263,8 @@ class BackupWorker @AssistedInject constructor(
                 // Create corresponding folder in Drive
                 val subFolderId = getOrCreateSubFolder(itemName, remoteFolderId)
                 if (subFolderId != null) {
-                    // Recursively process subfolder (pass backupFolder for per-folder settings)
-                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, backupFolder)
+                    // Recursively process subfolder (pass backupFolder + globalSettings for per-folder settings)
+                    val (s, f) = processFolder(item, subFolderId, baseFolderName, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, backupFolder, globalSettings)
                     success += s
                     failed += f
                 }
@@ -384,6 +369,8 @@ class BackupWorker @AssistedInject constructor(
                     }
                     
                     currentFileIndex++
+                    // Update total dynamically (single-pass: count as we discover)
+                    totalFilesToUpload = maxOf(totalFilesToUpload, currentFileIndex)
                     val mimeType = item.type ?: "application/octet-stream"
                     
                     // ============ THRESHOLD-BASED UPLOAD ============
@@ -529,22 +516,21 @@ class BackupWorker @AssistedInject constructor(
                             }
                         } else null
                     } else {
-                        // ============ SMALL FILE: SIMPLE UPLOAD / UPDATE ============
-                        val tempFile = copyToTempFile(item.uri, fileName)
-                        if (tempFile != null) {
+                        // ============ SMALL FILE: STREAM UPLOAD (no temp file copy) ============
+                        val inputStream = applicationContext.contentResolver.openInputStream(item.uri)
+                        if (inputStream != null) {
                             try {
                                 if (existingDriveFileId != null) {
                                     // UPDATE existing file
                                     setForeground(createForegroundInfo(AppStrings.notifUpdating(fileName), currentFileIndex, totalFilesToUpload))
-                                    driveService.updateFile(existingDriveFileId, tempFile, mimeType)
+                                    driveService.updateFileStream(existingDriveFileId, inputStream, fileSize, mimeType)
                                 } else {
                                     // CREATE new file
                                     setForeground(createForegroundInfo(AppStrings.notifUploading(fileName), currentFileIndex, totalFilesToUpload))
-                                    driveService.uploadFile(tempFile, mimeType, remoteFolderId)
+                                    driveService.uploadFileStream(inputStream, fileName, fileSize, mimeType, remoteFolderId)
                                 }
                             } finally {
-                                // ALWAYS delete temp file, even on exception
-                                tempFile.delete()
+                                try { inputStream.close() } catch (_: Exception) { }
                             }
                         } else null
                     }

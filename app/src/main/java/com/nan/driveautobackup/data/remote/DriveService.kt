@@ -318,6 +318,77 @@ class DriveService @Inject constructor(
     }
     
     /**
+     * Upload a file from an InputStream (no temp file needed).
+     * Used for small files to avoid copying to cache dir first.
+     */
+    suspend fun uploadFileStream(
+        inputStream: InputStream,
+        fileName: String,
+        fileSize: Long,
+        mimeType: String,
+        parentId: String?
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+
+        val fileMetadata = com.google.api.services.drive.model.File()
+        fileMetadata.name = fileName
+        if (parentId != null) {
+            fileMetadata.parents = listOf(parentId)
+        }
+
+        val mediaContent = InputStreamContent(mimeType, inputStream).setLength(fileSize)
+        
+        val maxRetries = 3
+        
+        for (attempt in 0 until maxRetries) {
+            try {
+                val file = service.files().create(fileMetadata, mediaContent)
+                    .setFields("id, size, md5Checksum")
+                    .execute()
+                return@withContext file.id
+            } catch (e: Exception) {
+                e.printStackTrace()
+                if (attempt < maxRetries - 1) {
+                    delay(5000L * (attempt + 1))
+                }
+            }
+        }
+        return@withContext null
+    }
+    
+    /**
+     * Update an existing file from an InputStream (no temp file needed).
+     * Used for small files to avoid copying to cache dir first.
+     */
+    suspend fun updateFileStream(
+        existingFileId: String,
+        inputStream: InputStream,
+        fileSize: Long,
+        mimeType: String
+    ): String? = withContext(Dispatchers.IO) {
+        val service = getDriveService() ?: return@withContext null
+
+        val mediaContent = InputStreamContent(mimeType, inputStream).setLength(fileSize)
+        
+        val maxRetries = 3
+        
+        for (attempt in 0 until maxRetries) {
+            try {
+                val file = service.files().update(existingFileId, null, mediaContent)
+                    .setFields("id, size, md5Checksum")
+                    .execute()
+                return@withContext file.id
+            } catch (e: Exception) {
+                e.printStackTrace()
+                if (attempt < maxRetries - 1) {
+                    delay(5000L * (attempt + 1))
+                }
+            }
+        }
+        return@withContext null
+    }
+    
+    /**
      * Update an existing file in Drive using resumable upload (for large files).
      * Creates a new session that targets the existing file via files().update().
      * 
