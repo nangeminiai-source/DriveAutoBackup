@@ -42,6 +42,8 @@ import com.nan.driveautobackup.data.local.BackupFolder
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.slideInHorizontally
@@ -129,16 +131,16 @@ fun MainScreen(
     // Scroll states hoisted outside AnimatedContent to survive screen recreation
     val securityPrivacyScrollState = remember { LazyListState() }
     val aboutAppScrollState = remember { LazyListState() }
-    val privacyPolicyScrollState = remember { LazyListState() }
-    val termsOfServiceScrollState = remember { LazyListState() }
+    val privacyPolicyScrollState = rememberScrollState()
+    val termsOfServiceScrollState = rememberScrollState()
     
     // Reset scroll to top when legal overlay fully closes (back to Account)
     LaunchedEffect(legalScreenStack.isEmpty()) {
         if (legalScreenStack.isEmpty()) {
             securityPrivacyScrollState.scrollToItem(0)
             aboutAppScrollState.scrollToItem(0)
-            privacyPolicyScrollState.scrollToItem(0)
-            termsOfServiceScrollState.scrollToItem(0)
+            privacyPolicyScrollState.scrollTo(0)
+            termsOfServiceScrollState.scrollTo(0)
         }
     }
     
@@ -188,6 +190,13 @@ fun MainScreen(
         label = "scaffoldOffset"
     )
 
+    // Fade out navbar when legal overlay is active to prevent GPU elevation bleed-through
+    val navbarAlpha by animateFloatAsState(
+        targetValue = if (legalScreenStack.isNotEmpty()) 0f else 1f,
+        animationSpec = tween(200),
+        label = "navbarAlpha"
+    )
+
     // Main content wrapped in Box for overlay support
     Box(modifier = Modifier.fillMaxSize()) {
         // Layer 1: Main Scaffold with navbar
@@ -199,6 +208,7 @@ fun MainScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { alpha = navbarAlpha }
                     .navigationBarsPadding()
                     .shadow(
                         elevation = 8.dp,
@@ -322,11 +332,8 @@ fun MainScreen(
         label = "legalScreenTransition"
     ) { screen ->
         if (screen != null) {
-            // Surface with forced graphicsLayer to block elevated siblings (bottomBar shadow)
             Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.999f },
+                modifier = Modifier.fillMaxSize(),
                 color = Background
             ) {
                 when (screen) {
@@ -351,11 +358,11 @@ fun MainScreen(
                     )
                     "privacy_policy" -> PrivacyPolicyScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
-                        lazyListState = privacyPolicyScrollState
+                        scrollState = privacyPolicyScrollState
                     )
                     "terms_of_service" -> TermsOfServiceScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
-                        lazyListState = termsOfServiceScrollState
+                        scrollState = termsOfServiceScrollState
                     )
                     "folder_settings" -> selectedFolderForSettings?.let { folder ->
                         FolderSettingsScreen(

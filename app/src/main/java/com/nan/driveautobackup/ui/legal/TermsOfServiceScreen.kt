@@ -1,26 +1,27 @@
 package com.nan.driveautobackup.ui.legal
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.ui.theme.*
 
 /**
  * Halaman Syarat & Ketentuan (Terms of Service) - Full Screen
- * Bilingual support (Indonesian/English) via AppStrings
+ * Uses Column + verticalScroll instead of LazyColumn to avoid
+ * GPU texture clipping bugs with AnimatedContent overlay.
  */
 @Composable
 fun TermsOfServiceScreen(
     onBack: () -> Unit,
-    lazyListState: LazyListState = LazyListState()
+    scrollState: ScrollState = rememberScrollState()
 ) {
     val dimens = AppDimens.get()
     
@@ -37,148 +38,109 @@ fun TermsOfServiceScreen(
             backgroundColor = Card
         )
         
-        // Scrollable content
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = dimens.screenPaddingHorizontal,
-                end = dimens.screenPaddingHorizontal,
-                top = 24.dp,
-                bottom = dimens.screenPaddingBottom
-            )
+        // Scrollable content — regular Column to avoid LazyColumn virtualization bugs
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(
+                    start = dimens.screenPaddingHorizontal,
+                    end = dimens.screenPaddingHorizontal,
+                    top = 24.dp,
+                    bottom = dimens.screenPaddingBottom
+                )
         ) {
             // Pendahuluan
-            item {
-                LegalParagraph(AppStrings.tosIntro)
-            }
+            LegalParagraph(AppStrings.tosIntro)
             
             // Section 1
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection1Title)
-                    LegalParagraph(AppStrings.tosSection1Desc)
-                }
-            }
+            LegalSectionHeader(AppStrings.tosSection1Title)
+            LegalParagraph(AppStrings.tosSection1Desc)
             
             // Section 2
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection2Title)
-                    LegalParagraph(AppStrings.tosSection2Desc)
-                    LegalBulletPoint(AppStrings.tosSection2Bullet1)
-                    LegalBulletPoint(AppStrings.tosSection2Bullet2)
-                    LegalBulletPoint(AppStrings.tosSection2Bullet3)
-                }
-            }
+            LegalSectionHeader(AppStrings.tosSection2Title)
+            LegalParagraph(AppStrings.tosSection2Desc)
+            LegalBulletPoint(AppStrings.tosSection2Bullet1)
+            LegalBulletPoint(AppStrings.tosSection2Bullet2)
+            LegalBulletPoint(AppStrings.tosSection2Bullet3)
             
             // Section 3
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection3Title)
-                    LegalParagraph(AppStrings.tosSection3Desc)
-                    LegalBulletPoint(AppStrings.tosSection3Bullet1)
-                    LegalBulletPoint(AppStrings.tosSection3Bullet2)
-                    LegalBulletPoint(AppStrings.tosSection3Bullet3)
-                }
-            }
+            LegalSectionHeader(AppStrings.tosSection3Title)
+            LegalParagraph(AppStrings.tosSection3Desc)
+            LegalBulletPoint(AppStrings.tosSection3Bullet1)
+            LegalBulletPoint(AppStrings.tosSection3Bullet2)
+            LegalBulletPoint(AppStrings.tosSection3Bullet3)
             
             // Section 4
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection4Title)
-                    LegalParagraph(AppStrings.tosSection4Desc)
-                    LegalBulletPoint(AppStrings.tosSection4Bullet1)
-                    LegalBulletPoint(AppStrings.tosSection4Bullet2)
-                    LegalBulletPoint(AppStrings.tosSection4Bullet3)
-                    LegalBulletPoint(AppStrings.tosSection4Bullet4)
-                }
-            }
+            LegalSectionHeader(AppStrings.tosSection4Title)
+            LegalParagraph(AppStrings.tosSection4Desc)
+            LegalBulletPoint(AppStrings.tosSection4Bullet1)
+            LegalBulletPoint(AppStrings.tosSection4Bullet2)
+            LegalBulletPoint(AppStrings.tosSection4Bullet3)
+            LegalBulletPoint(AppStrings.tosSection4Bullet4)
             
             // Section 5
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection5Title)
-                    
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = WarningLight),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(dimens.cardPadding)) {
-                            Text(
-                                text = AppStrings.tosImportantTitle,
-                                fontSize = dimens.bodySize,
-                                fontWeight = FontWeight.Bold,
-                                color = Warning
-                            )
-                            Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
-                            Text(
-                                text = AppStrings.tosImportantDesc,
-                                fontSize = dimens.subtitleSize,
-                                color = Foreground,
-                                lineHeight = dimens.lineHeightBody
-                            )
-                        }
-                    }
-                    
-                    Spacer(modifier = Modifier.height(dimens.itemSpacing))
-                    
-                    LegalParagraph(AppStrings.tosSection5Desc)
-                    LegalBulletPoint(AppStrings.tosSection5Bullet1)
-                    LegalBulletPoint(AppStrings.tosSection5Bullet2)
-                    LegalBulletPoint(AppStrings.tosSection5Bullet3)
-                    LegalBulletPoint(AppStrings.tosSection5Bullet4)
-                }
-            }
+            LegalSectionHeader(AppStrings.tosSection5Title)
             
-            // Section 6
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection6Title)
-                    LegalParagraph(AppStrings.tosSection6Desc)
-                    LegalBulletPoint(AppStrings.tosSection6Bullet1)
-                    LegalBulletPoint(AppStrings.tosSection6Bullet2)
-                }
-            }
-            
-            // Section 7
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection7Title)
-                    LegalParagraph(AppStrings.tosSection7Desc)
-                }
-            }
-            
-            // Section 8
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection8Title)
-                    LegalParagraph(AppStrings.tosSection8Desc)
-                }
-            }
-            
-            // Section 9
-            item {
-                Column {
-                    LegalSectionHeader(AppStrings.tosSection9Title)
-                    LegalParagraph(AppStrings.tosSection9Desc)
-                }
-            }
-            
-            // Section 10
-            item {
-                Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
-                    LegalSectionHeader(AppStrings.tosSection10Title)
-                    LegalParagraph(AppStrings.tosSection10Desc)
-                    
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = WarningLight),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(modifier = Modifier.padding(dimens.cardPadding)) {
                     Text(
-                        text = "Email: nan@driveautobackup.app",
+                        text = AppStrings.tosImportantTitle,
                         fontSize = dimens.bodySize,
-                        fontWeight = FontWeight.Medium,
-                        color = Primary
+                        fontWeight = FontWeight.Bold,
+                        color = Warning
+                    )
+                    Spacer(modifier = Modifier.height(dimens.itemSpacingSmall))
+                    Text(
+                        text = AppStrings.tosImportantDesc,
+                        fontSize = dimens.subtitleSize,
+                        color = Foreground,
+                        lineHeight = dimens.lineHeightBody
                     )
                 }
+            }
+            
+            Spacer(modifier = Modifier.height(dimens.itemSpacing))
+            
+            LegalParagraph(AppStrings.tosSection5Desc)
+            LegalBulletPoint(AppStrings.tosSection5Bullet1)
+            LegalBulletPoint(AppStrings.tosSection5Bullet2)
+            LegalBulletPoint(AppStrings.tosSection5Bullet3)
+            LegalBulletPoint(AppStrings.tosSection5Bullet4)
+            
+            // Section 6
+            LegalSectionHeader(AppStrings.tosSection6Title)
+            LegalParagraph(AppStrings.tosSection6Desc)
+            LegalBulletPoint(AppStrings.tosSection6Bullet1)
+            LegalBulletPoint(AppStrings.tosSection6Bullet2)
+            
+            // Section 7
+            LegalSectionHeader(AppStrings.tosSection7Title)
+            LegalParagraph(AppStrings.tosSection7Desc)
+            
+            // Section 8
+            LegalSectionHeader(AppStrings.tosSection8Title)
+            LegalParagraph(AppStrings.tosSection8Desc)
+            
+            // Section 9
+            LegalSectionHeader(AppStrings.tosSection9Title)
+            LegalParagraph(AppStrings.tosSection9Desc)
+            
+            // Section 10
+            Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
+                LegalSectionHeader(AppStrings.tosSection10Title)
+                LegalParagraph(AppStrings.tosSection10Desc)
+                
+                Text(
+                    text = "Email: nan@driveautobackup.app",
+                    fontSize = dimens.bodySize,
+                    fontWeight = FontWeight.Medium,
+                    color = Primary
+                )
             }
         }
     }
