@@ -303,10 +303,10 @@ fun MainScreen(
 
                 // Closing last screen: slide out to right
                 targetState == null && initialState != null ->
-                    EnterTransition.None togetherWith slideOutHorizontally(
+                    (EnterTransition.None togetherWith slideOutHorizontally(
                         targetOffsetX = { it },
                         animationSpec = tween(300)
-                    )
+                    )).apply { targetContentZIndex = -1f }
 
                 // Nested forward (e.g. Security → Privacy Policy)
                 isForward ->
@@ -320,13 +320,13 @@ fun MainScreen(
 
                 // Nested back (e.g. Privacy Policy → Security)
                 else ->
-                    slideInHorizontally(
+                    (slideInHorizontally(
                         initialOffsetX = { -it / 3 },
                         animationSpec = tween(300)
                     ) togetherWith slideOutHorizontally(
                         targetOffsetX = { it },
                         animationSpec = tween(300)
-                    )
+                    )).apply { targetContentZIndex = -1f }
             }
         },
         label = "legalScreenTransition"
