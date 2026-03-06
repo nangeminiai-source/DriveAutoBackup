@@ -145,7 +145,6 @@ class FoldersViewModel @Inject constructor(
         
         return Pair(count, size)
     }
-    }
 
     fun removeFolder(folder: BackupFolder, contentResolver: ContentResolver) {
         viewModelScope.launch {
