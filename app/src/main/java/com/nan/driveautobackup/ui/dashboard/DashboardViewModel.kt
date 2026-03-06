@@ -38,15 +38,14 @@ class DashboardViewModel @Inject constructor(
 
     private val workManager = WorkManager.getInstance(application)
 
-    val recentLogs = logDao.getAllLogs()
+    // SQL aggregate queries — no in-memory loading of all logs
+    val recentLogs = logDao.getRecentLogs(50)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val totalBackedUpFiles: StateFlow<Int> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
-        .map { it.size }
+    val totalBackedUpFiles: StateFlow<Int> = logDao.getSuccessCount()
         .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
-    val totalSizeBackedUp: StateFlow<Long> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
-        .map { logs -> logs.sumOf { it.fileSize } }
+    val totalSizeBackedUp: StateFlow<Long> = logDao.getSuccessTotalSize()
         .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
 
     val lastBackupSuccessTime: StateFlow<Long?> = logDao.getLogsByStatus(UploadStatus.SUCCESS)

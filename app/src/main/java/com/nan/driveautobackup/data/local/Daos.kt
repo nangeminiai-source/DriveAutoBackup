@@ -55,6 +55,17 @@ interface UploadLogDao {
     // Prune logs older than the given timestamp (to prevent unbounded DB growth)
     @Query("DELETE FROM upload_logs WHERE timestamp < :cutoffTimestamp")
     suspend fun pruneOldLogs(cutoffTimestamp: Long)
+    
+    // --- Aggregate queries (for Dashboard stats without loading all logs into memory) ---
+    
+    @Query("SELECT COUNT(*) FROM upload_logs WHERE status = 'SUCCESS'")
+    fun getSuccessCount(): Flow<Int>
+    
+    @Query("SELECT COALESCE(SUM(fileSize), 0) FROM upload_logs WHERE status = 'SUCCESS'")
+    fun getSuccessTotalSize(): Flow<Long>
+    
+    @Query("SELECT * FROM upload_logs ORDER BY timestamp DESC LIMIT :limit")
+    fun getRecentLogs(limit: Int): Flow<List<UploadLog>>
 }
 
 /**

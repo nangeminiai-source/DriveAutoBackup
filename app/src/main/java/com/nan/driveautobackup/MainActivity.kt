@@ -20,8 +20,6 @@ import com.nan.driveautobackup.ui.main.MainScreen
 import com.nan.driveautobackup.ui.theme.AppStrings
 import dagger.hilt.android.AndroidEntryPoint
 import com.nan.driveautobackup.ui.theme.DriveAutoBackupTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -35,11 +33,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // Load language preference BEFORE rendering (blocking, but very fast ~1ms)
-        runBlocking {
-            val language = settingsRepository.languageFlow.first()
-            AppStrings.language = language
-        }
+        // Load language from SharedPreferences cache (synchronous, ~0ms, no disk I/O)
+        // SharedPreferences is mirrored by SettingsRepository.setLanguage()
+        AppStrings.language = settingsRepository.getLanguageFast()
         
         // Check login status BEFORE rendering anything
         // This happens while user still sees the window background (green splash)

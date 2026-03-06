@@ -8,6 +8,7 @@ import com.nan.driveautobackup.data.local.BackupFolderDao
 import com.nan.driveautobackup.data.local.FolderCacheDao
 import com.nan.driveautobackup.data.local.ResumeSessionDao
 import com.nan.driveautobackup.data.local.UploadLogDao
+import com.nan.driveautobackup.data.remote.DriveService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -26,7 +27,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val logDao: UploadLogDao,
     private val folderCacheDao: FolderCacheDao,
     private val settingsRepository: SettingsRepository,
-    private val resumeSessionDao: ResumeSessionDao
+    private val resumeSessionDao: ResumeSessionDao,
+    private val driveService: DriveService
 ) : AuthRepository {
 
     override fun getSignedInAccount(): GoogleSignInAccount? {
@@ -35,6 +37,9 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signOut() {
         try {
+            // 0. Invalidate cached Drive client (prevent stale credentials)
+            driveService.invalidateClient()
+            
             // 1. Clear all local data (FAST - Local DB/Disk)
             folderDao.deleteAllFolders()
             logDao.deleteAllLogs()

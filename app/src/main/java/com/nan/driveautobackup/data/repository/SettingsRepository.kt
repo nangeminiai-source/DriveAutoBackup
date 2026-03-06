@@ -23,6 +23,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    // Fast synchronous cache for language (avoids runBlocking on DataStore during cold start)
+    private val langCache = context.getSharedPreferences("lang_cache", Context.MODE_PRIVATE)
     companion object {
         private val WIFI_ONLY_KEY = booleanPreferencesKey("wifi_only")
         private val CHARGING_ONLY_KEY = booleanPreferencesKey("charging_only")
@@ -359,9 +361,18 @@ class SettingsRepository @Inject constructor(
     
     suspend fun setLanguage(langCode: String) {
         context.dataStore.edit { prefs -> prefs[LANGUAGE_KEY] = langCode }
+        // Mirror to SharedPreferences for fast synchronous reads on cold start
+        langCache.edit().putString("lang", langCode).apply()
     }
     
     suspend fun getLanguage(): String = context.dataStore.data.first()[LANGUAGE_KEY] ?: "id"
+    
+    /**
+     * Fast synchronous language read from SharedPreferences (~0ms, memory-mapped).
+     * Used by MainActivity.onCreate() to avoid runBlocking on DataStore.
+     * Falls back to "id" if cache is empty (first install).
+     */
+    fun getLanguageFast(): String = langCache.getString("lang", "id") ?: "id"
     
     // ============ THEME ============
     val themeFlow: Flow<String> = context.dataStore.data.map { prefs ->
@@ -379,5 +390,6 @@ class SettingsRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs.clear()
         }
+        langCache.edit().clear().apply()
     }
 }

@@ -423,8 +423,10 @@ class BackupWorker @AssistedInject constructor(
                                     val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                     mgr.notify(1, notification)
                                     
-                                    // Persist progress to DB (so next resume shows correct initial %)
-                                    kotlinx.coroutines.runBlocking {
+                                    // Persist progress to DB asynchronously (best-effort, non-blocking)
+                                    // Resume system always queries Google for actual byte offset on restart,
+                                    // so missing an update here is harmless.
+                                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob()).launch {
                                         try {
                                             resumeSessionDao.getByPath(filePath)?.let { session ->
                                                 resumeSessionDao.upsert(session.copy(bytesUploaded = bytesUploaded))

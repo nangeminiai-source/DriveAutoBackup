@@ -23,8 +23,25 @@ class DriveService @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
 
+    // Cached Drive client — avoids rebuilding on every API call
+    @Volatile private var cachedDrive: Drive? = null
+    @Volatile private var cachedAccountEmail: String? = null
+
+    @Synchronized
     private fun getDriveService(): Drive? {
-        val account = GoogleSignIn.getLastSignedInAccount(context) ?: return null
+        val account = GoogleSignIn.getLastSignedInAccount(context)
+        if (account == null) {
+            // Logged out — clear cache
+            cachedDrive = null
+            cachedAccountEmail = null
+            return null
+        }
+        
+        val currentEmail = account.email
+        // Reuse cached instance if same account
+        if (cachedDrive != null && cachedAccountEmail == currentEmail) {
+            return cachedDrive
+        }
         
         val credential = GoogleAccountCredential.usingOAuth2(
             context, Collections.singleton(DriveScopes.DRIVE_FILE)
@@ -34,7 +51,7 @@ class DriveService @Inject constructor(
         // Configure HTTP transport
         val httpTransport = NetHttpTransport.Builder().build()
 
-        return Drive.Builder(
+        val drive = Drive.Builder(
             httpTransport,
             GsonFactory.getDefaultInstance(),
             credential
@@ -47,6 +64,19 @@ class DriveService @Inject constructor(
                 request.readTimeout = 5 * 60 * 1000     // 5 minutes to read/upload
             }
             .build()
+        
+        cachedDrive = drive
+        cachedAccountEmail = currentEmail
+        return drive
+    }
+
+    /**
+     * Invalidate the cached Drive client.
+     * Called on sign-out to ensure stale credentials are not reused.
+     */
+    fun invalidateClient() {
+        cachedDrive = null
+        cachedAccountEmail = null
     }
 
     suspend fun createFolder(name: String, parentId: String? = null, appProperties: Map<String, String>? = null): String? = withContext(Dispatchers.IO) {
