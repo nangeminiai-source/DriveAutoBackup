@@ -431,7 +431,7 @@ fun DashboardContent(
 private fun DashboardStatsRow(
     totalFilesText: String,
     formattedTotalSize: String,
-    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+    dimens: Dimensions
 ) {
     Row(
         modifier = Modifier
@@ -502,7 +502,7 @@ private fun DashboardBackupStatusCard(
     lastBackupTime: Long,
     lastJobRunTime: Long,
     backupInterval: Long,
-    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+    dimens: Dimensions
 ) {
     val nextBackupTime = remember(lastJobRunTime, lastBackupTime, backupInterval) {
         val now = System.currentTimeMillis()
@@ -574,7 +574,7 @@ private fun DashboardBackupStatusCard(
 @Composable
 private fun DashboardRecentActivityCard(
     recentLogs: List<UploadLog>,
-    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+    dimens: Dimensions
 ) {
     Card(
         modifier = Modifier
