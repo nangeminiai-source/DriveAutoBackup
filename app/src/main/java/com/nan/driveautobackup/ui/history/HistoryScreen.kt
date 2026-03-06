@@ -44,6 +44,7 @@ import com.nan.driveautobackup.R
 import com.nan.driveautobackup.data.local.UploadLog
 import com.nan.driveautobackup.data.local.UploadStatus
 import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
+import com.nan.driveautobackup.util.FormatUtils
 import com.nan.driveautobackup.ui.components.StatusBarScrollEffect
 import com.nan.driveautobackup.ui.theme.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -484,7 +485,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
     }
     
     // Cached values
-    val fileSizeText = remember(log.fileSize) { formatSize(log.fileSize) }
+    val fileSizeText = remember(log.fileSize) { FormatUtils.formatSize(log.fileSize) }
     // Cached formatters
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val timeText = remember(log.timestamp) { timeFormat.format(Date(log.timestamp)) }
@@ -677,14 +678,3 @@ private fun groupLogsByDate(logs: List<UploadLog>): List<DateGroup> {
 fun HistoryContent(dashboardViewModel: DashboardViewModel = hiltViewModel()) =
     HistoryScreen(modifier = Modifier, dashboardViewModel = dashboardViewModel)
 
-private fun formatSize(size: Long): String {
-    val kb = size / 1000.0
-    val mb = kb / 1000.0
-    val gb = mb / 1000.0
-    return when {
-        gb >= 1.0 -> String.format("%.1f GB", gb)
-        mb >= 1.0 -> String.format("%.1f MB", mb)
-        kb >= 1.0 -> String.format("%.1f KB", kb)
-        else -> "$size B"
-    }
-}

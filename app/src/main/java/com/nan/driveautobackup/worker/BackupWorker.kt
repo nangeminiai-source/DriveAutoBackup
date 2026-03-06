@@ -16,6 +16,8 @@ import com.nan.driveautobackup.data.local.UploadStatus
 import com.nan.driveautobackup.data.remote.DriveService
 import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.data.repository.FolderRepository
+import com.nan.driveautobackup.util.FileTypeUtils
+import com.nan.driveautobackup.util.FormatUtils
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineScope
@@ -131,7 +133,9 @@ class BackupWorker @AssistedInject constructor(
         
         // Fetch valid persisted URIs once before loop
         val persistedUris = applicationContext.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
-
+        // Build lookup map once (avoid re-querying DB inside loop)
+        val foldersByUri = folders.associateBy { it.uriString }
+        
         for (folder in enabledFolders) {
             try {
                 // Pre-check SAF permission
@@ -154,9 +158,8 @@ class BackupWorker @AssistedInject constructor(
                     continue
                 }
                 
-                // Secondary check inside backup loop (in case it was disabled)
-                val refreshedFolders = folderRepository.getAllFolders().first()
-                val refreshedFolder = refreshedFolders.find { it.uriString == folder.uriString }
+                // Check current enabled state from cached map (no DB query)
+                val refreshedFolder = foldersByUri[folder.uriString]
                 if (refreshedFolder?.isEnabled != true) continue
                 
                 val uri = Uri.parse(folder.uriString)
@@ -279,7 +282,7 @@ class BackupWorker @AssistedInject constructor(
                     
                     // Check file type filter (settings already read before loop)
                     val extension = fileName.substringAfterLast(".", "").lowercase()
-                    if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) {
+                    if (!FileTypeUtils.isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) {
                         continue // Skip this file type
                     }
                     
@@ -394,7 +397,7 @@ class BackupWorker @AssistedInject constructor(
                             // Show initial notification (resume-aware)
                             val actionLabel = if (existingDriveFileId != null) "Updating" else "Uploading"
                             val initText = if (isResuming && existingSession!!.bytesUploaded > 0) {
-                                AppStrings.notifResuming(fileName, formatFileSize(existingSession.bytesUploaded), formatFileSize(fileSize))
+                                AppStrings.notifResuming(fileName, FormatUtils.formatSize(existingSession.bytesUploaded), FormatUtils.formatSize(fileSize))
                             } else {
                                 if (existingDriveFileId != null) AppStrings.notifUpdating(fileName) else AppStrings.notifUploading(fileName)
                             }
@@ -409,7 +412,7 @@ class BackupWorker @AssistedInject constructor(
                             val progressCallback = { bytesUploaded: Long, totalBytes: Long ->
                                 if (bytesUploaded >= 0 && totalBytes > 0) {
                                     val percent = (bytesUploaded * 100 / totalBytes).toInt()
-                                    val progressText = AppStrings.notifResuming(fileName, formatFileSize(bytesUploaded), formatFileSize(totalBytes))
+                                    val progressText = AppStrings.notifResuming(fileName, FormatUtils.formatSize(bytesUploaded), FormatUtils.formatSize(totalBytes))
                                     val notification = createProgressNotification(progressText, percent, 100)
                                     val mgr = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                                     mgr.notify(1, notification)
@@ -1072,7 +1075,7 @@ private fun countFilesRecursive(
         } else if (item.isFile) {
             // Apply same filters as processFolder
             val extension = itemName.substringAfterLast(".", "").lowercase()
-            if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
+            if (!FileTypeUtils.isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
             val fileSize = item.length()
             if (minFileSize > 0 && fileSize < minFileSize) continue
             if (maxFileSize > 0 && fileSize > maxFileSize) continue
@@ -1137,36 +1140,4 @@ private fun countFilesRecursive(
         return batteryManager.isCharging
     }
     
-    private fun isExtensionAllowed(
-        extension: String,
-        filterImages: Boolean,
-        filterVideos: Boolean,
-        filterDocuments: Boolean,
-        filterAudio: Boolean,
-        filterOthers: Boolean
-    ): Boolean {
-        // Extension categories
-        val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
-        val videoExtensions = setOf("mp4", "mov", "avi", "mkv", "3gp", "webm", "flv", "wmv")
-        val documentExtensions = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt")
-        val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "ogg", "flac", "wma")
-        
-        return when {
-            extension in imageExtensions    -> filterImages
-            extension in videoExtensions    -> filterVideos
-            extension in documentExtensions -> filterDocuments
-            extension in audioExtensions    -> filterAudio
-            else                            -> filterOthers // All other file types
-        }
-    }
-    
-    // Format bytes to human-readable size (for upload progress notification)
-    private fun formatFileSize(bytes: Long): String {
-        return when {
-            bytes >= 1000L * 1000 * 1000 -> String.format("%.1f GB", bytes / (1000.0 * 1000 * 1000))
-            bytes >= 1000L * 1000 -> String.format("%.1f MB", bytes / (1000.0 * 1000))
-            bytes >= 1000L -> String.format("%.0f KB", bytes / 1000.0)
-            else -> "$bytes B"
-        }
-    }
 }

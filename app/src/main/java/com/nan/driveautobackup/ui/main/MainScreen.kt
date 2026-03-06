@@ -275,7 +275,6 @@ fun MainScreen(
                     onLogout = onLogout,
                     onNavigateToLegalScreen = { route -> legalScreenStack = listOf(route) },
                     authViewModel = authViewModel,
-                    dashboardViewModel = dashboardViewModel,
                     settingsViewModel = settingsViewModel,
                     modifier = Modifier.fillMaxSize()
                 )

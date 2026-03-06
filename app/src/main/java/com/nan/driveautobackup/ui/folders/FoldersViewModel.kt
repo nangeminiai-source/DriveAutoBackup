@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.data.repository.FolderRepository
+import com.nan.driveautobackup.data.repository.SettingsRepository
+import com.nan.driveautobackup.util.FileTypeUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -128,7 +130,7 @@ class FoldersViewModel @Inject constructor(
             if (file.isFile) {
                 // Apply same filters as BackupWorker
                 val extension = name.substringAfterLast(".", "").lowercase()
-                if (!isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
+                if (!FileTypeUtils.isExtensionAllowed(extension, filterImages, filterVideos, filterDocuments, filterAudio, filterOthers)) continue
                 val fileSize = file.length()
                 if (minFileSize > 0 && fileSize < minFileSize) continue
                 if (maxFileSize > 0 && fileSize > maxFileSize) continue
@@ -143,28 +145,6 @@ class FoldersViewModel @Inject constructor(
         
         return Pair(count, size)
     }
-    
-    // Extension filter logic (same as BackupWorker)
-    private fun isExtensionAllowed(
-        extension: String,
-        filterImages: Boolean,
-        filterVideos: Boolean,
-        filterDocuments: Boolean,
-        filterAudio: Boolean,
-        filterOthers: Boolean
-    ): Boolean {
-        val imageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
-        val videoExtensions = setOf("mp4", "mov", "avi", "mkv", "3gp", "webm", "flv", "wmv")
-        val documentExtensions = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt")
-        val audioExtensions = setOf("mp3", "m4a", "wav", "aac", "ogg", "flac", "wma")
-        
-        return when {
-            extension in imageExtensions    -> filterImages
-            extension in videoExtensions    -> filterVideos
-            extension in documentExtensions -> filterDocuments
-            extension in audioExtensions    -> filterAudio
-            else                            -> filterOthers
-        }
     }
 
     fun removeFolder(folder: BackupFolder, contentResolver: ContentResolver) {

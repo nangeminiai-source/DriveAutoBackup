@@ -47,6 +47,7 @@ import com.nan.driveautobackup.data.local.BackupFolder
 import com.nan.driveautobackup.ui.components.CustomSwitch
 import com.nan.driveautobackup.ui.components.StatusBarScrollEffect
 import com.nan.driveautobackup.ui.theme.*
+import com.nan.driveautobackup.util.FormatUtils
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 // Pre-computed shapes to avoid recreation on every recomposition
@@ -606,9 +607,9 @@ fun FolderCard(
                     val min = folder.minFileSize ?: 0L
                     val max = folder.maxFileSize ?: 0L
                     when {
-                        min > 0 && max > 0 -> "${formatSize(min)}-${formatSize(max)}"
-                        min > 0 -> ">${formatSize(min)}"
-                        max > 0 -> "<${formatSize(max)}"
+                        min > 0 && max > 0 -> "${FormatUtils.formatSize(min)}-${FormatUtils.formatSize(max)}"
+                        min > 0 -> ">${FormatUtils.formatSize(min)}"
+                        max > 0 -> "<${FormatUtils.formatSize(max)}"
                         else -> AppStrings.allSizes
                     }
                 }
@@ -679,7 +680,7 @@ fun FolderCard(
                         color = Primary
                     )
                 } else {
-                    val formattedSize = remember(folder.totalSize) { formatSize(folder.totalSize) }
+                    val formattedSize = remember(folder.totalSize) { FormatUtils.formatSize(folder.totalSize) }
                     Text(
                         text = "${folder.totalFiles} file  •  $formattedSize",
                         fontSize = dimens.subtitleSize,
@@ -703,15 +704,3 @@ fun FoldersContent(viewModel: FoldersViewModel = hiltViewModel()) = FoldersScree
 @Composable
 fun PremiumFolderItem(folder: BackupFolder, isValid: Boolean, onToggle: () -> Unit, onRefresh: () -> Unit = {}, onDelete: () -> Unit) =
     FolderCard(folder, isValid, onToggle, onRefresh, onDelete)
-
-private fun formatSize(size: Long): String {
-    val kb = size / 1000.0
-    val mb = kb / 1000.0
-    val gb = mb / 1000.0
-    return when {
-        gb >= 1.0 -> String.format("%.1f GB", gb)
-        mb >= 1.0 -> String.format("%.1f MB", mb)
-        kb >= 1.0 -> String.format("%.1f KB", kb)
-        else -> "$size B"
-    }
-}

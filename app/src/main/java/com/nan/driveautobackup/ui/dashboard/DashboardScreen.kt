@@ -48,6 +48,7 @@ import com.nan.driveautobackup.ui.components.BatteryOptimizationCard
 import com.nan.driveautobackup.ui.components.StatusBarScrollEffect
 import com.nan.driveautobackup.ui.folders.FoldersViewModel
 import com.nan.driveautobackup.ui.theme.*
+import com.nan.driveautobackup.util.FormatUtils
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.nan.driveautobackup.util.BatteryOptimizationHelper
 
@@ -90,13 +91,13 @@ fun DashboardContent(
     val recentLogsToShow = remember(recentLogs) { recentLogs.take(5) }
     
     // Cache formatted values to reduce recomposition
-    val formattedTotalSize = remember(totalSize) { formatSize(totalSize) }
+    val formattedTotalSize = remember(totalSize) { FormatUtils.formatSize(totalSize) }
     val totalFilesText = remember(totalFiles) { totalFiles.toString() }
     
     // Cache storage quota values
-    val usageGB = remember(storageQuota) { storageQuota?.let { formatSize(it.usage) } ?: "..." }
-    val limitGB = remember(storageQuota) { storageQuota?.let { formatSize(it.limit) } ?: "..." }
-    val availableGB = remember(storageQuota) { storageQuota?.let { formatSize(it.limit - it.usage) } ?: "..." }
+    val usageGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
+    val limitGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.limit) } ?: "..." }
+    val availableGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.limit - it.usage) } ?: "..." }
     val usageProgress = remember(storageQuota) { 
         storageQuota?.let { if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f } ?: 0f 
     }
@@ -289,91 +290,12 @@ fun DashboardContent(
             }
         }
 
-        // ============ STATS CARDS ROW ============
         item(key = "stats_cards") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = dimens.screenPaddingHorizontal)
-                    .padding(bottom = dimens.sectionSpacing),
-                horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
-            ) {
-                // File di-backup
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = CardShape,
-                    border = CardBorder,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(dimens.cardPadding)) {
-                        Box(
-                            modifier = Modifier
-                                .size(dimens.iconContainerSizeSmall)
-                                .clip(SmallIconShape)
-                                .background(PrimaryLight20),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_cloud_upload),
-                                contentDescription = null,
-                                tint = Primary,
-                                modifier = Modifier.size(dimens.iconSize)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(dimens.itemSpacing))
-                        Text(
-                            text = totalFilesText,
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
-                        )
-                        Text(
-                            text = AppStrings.filesBackedUp,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                    }
-                }
-
-                // Storage dihemat
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = CardShape,
-                    border = CardBorder,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(dimens.cardPadding)) {
-                        Box(
-                            modifier = Modifier
-                                .size(dimens.iconContainerSizeSmall)
-                                .clip(SmallIconShape)
-                                .background(PrimaryLight20),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check_circle),
-                                contentDescription = null,
-                                tint = Primary,
-                                modifier = Modifier.size(dimens.iconSize)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(dimens.itemSpacing))
-                        Text(
-                            text = formattedTotalSize,
-                            fontSize = dimens.statNumberSize,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
-                        )
-                        Text(
-                            text = AppStrings.storageSaved,
-                            fontSize = dimens.subtitleSize,
-                            color = MutedForeground
-                        )
-                    }
-                }
-            }
+            DashboardStatsRow(
+                totalFilesText = totalFilesText,
+                formattedTotalSize = formattedTotalSize,
+                dimens = dimens
+            )
         }
 
         // ============ BACKUP BUTTON ============
@@ -429,107 +351,12 @@ fun DashboardContent(
         // ============ BACKUP STATUS CARD ============
         if (lastBackupTime != null) {
             item(key = "backup_status") {
-                val nextBackupTime = remember(lastJobRunTime, lastBackupTime, backupInterval) {
-                    val now = System.currentTimeMillis()
-                    val intervalMs = backupInterval * 60 * 1000
-                    val baseTime = if (lastJobRunTime > 0) lastJobRunTime else lastBackupTime!!
-                    
-                    val expectedNext = baseTime + intervalMs
-                    if (expectedNext > now) {
-                        expectedNext
-                    } else {
-                        val timeSinceBase = now - baseTime
-                        val cyclesMissed = timeSinceBase / intervalMs
-                        baseTime + ((cyclesMissed + 1) * intervalMs)
-                    }
-                }
-                
-                val lastBackupFormatted = remember(lastBackupTime) { formatTimestamp(lastBackupTime!!) }
-                
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = dimens.screenPaddingHorizontal)
-                        .fillMaxWidth()
-                        .padding(bottom = dimens.sectionSpacing),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = CardShape,
-                    border = CardBorder,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(dimens.cardPadding),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(dimens.avatarSize)
-                                .clip(CircleShape)
-                                .background(SuccessLight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check_circle),
-                                contentDescription = null,
-                                tint = Success,
-                                modifier = Modifier.size(dimens.iconSize)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
-                        Column {
-                            Text(
-                                text = AppStrings.lastBackupSuccess,
-                                fontSize = dimens.sectionHeaderSize,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Foreground
-                            )
-                            Text(
-                                text = lastBackupFormatted,
-                                fontSize = dimens.subtitleSize,
-                                color = MutedForeground
-                            )
-                            
-                            // Last Check Info - show when job last ran
-                            if (lastJobRunTime > 0) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_loading),
-                                        contentDescription = null,
-                                        tint = MutedForeground,
-                                        modifier = Modifier.size(dimens.iconSizeSmall)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    val lastJobRunFormatted = remember(lastJobRunTime) { formatTimestamp(lastJobRunTime) }
-                                    Text(
-                                        text = "${AppStrings.lastChecked}: $lastJobRunFormatted",
-                                        fontSize = dimens.captionSize,
-                                        lineHeight = dimens.subtitleLineHeight,
-                                        color = MutedForeground
-                                    )
-                                }
-                            }
-                            
-                            // Next Backup Info - ALWAYS show
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_history),
-                                    contentDescription = null,
-                                    tint = MutedForeground,
-                                    modifier = Modifier.size(dimens.iconSizeSmall)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                val nextBackupFormatted = remember(nextBackupTime) { formatNextBackup(nextBackupTime) }
-                                Text(
-                                    text = "${AppStrings.nextBackup}: $nextBackupFormatted",
-                                    fontSize = dimens.captionSize,
-                                    lineHeight = dimens.subtitleLineHeight,
-                                    color = MutedForeground
-                                )
-                            }
-                        }
-                    }
-                }
+                DashboardBackupStatusCard(
+                    lastBackupTime = lastBackupTime!!,
+                    lastJobRunTime = lastJobRunTime,
+                    backupInterval = backupInterval,
+                    dimens = dimens
+                )
             }
         }
 
@@ -577,29 +404,11 @@ fun DashboardContent(
                 )
             }
             
-            // Render all recent activities in a single Card to match AccountScreen styling
             item(key = "activity_list") {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = dimens.screenPaddingHorizontal)
-                        .fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Card),
-                    shape = CardShape,
-                    border = CardBorder,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column {
-                        recentLogsToShow.forEachIndexed { index, log ->
-                            ActivityRowInCard(log = log)
-                            if (index < recentLogsToShow.lastIndex) {
-                                Divider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = Border
-                                )
-                            }
-                        }
-                    }
-                }
+                DashboardRecentActivityCard(
+                    recentLogs = recentLogsToShow,
+                    dimens = dimens
+                )
             }
         }
     }
@@ -614,6 +423,180 @@ fun DashboardContent(
         isDarkTheme = isDarkTheme
     )
     } // Box
+}
+
+// ============ EXTRACTED COMPOSABLES ============
+
+@Composable
+private fun DashboardStatsRow(
+    totalFilesText: String,
+    formattedTotalSize: String,
+    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = dimens.screenPaddingHorizontal)
+            .padding(bottom = dimens.sectionSpacing),
+        horizontalArrangement = Arrangement.spacedBy(dimens.itemSpacing)
+    ) {
+        Card(
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(containerColor = Card),
+            shape = CardShape,
+            border = CardBorder,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(modifier = Modifier.padding(dimens.cardPadding)) {
+                Box(
+                    modifier = Modifier
+                        .size(dimens.iconContainerSizeSmall)
+                        .clip(SmallIconShape)
+                        .background(PrimaryLight20),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_cloud_upload),
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.size(dimens.iconSize)
+                    )
+                }
+                Spacer(modifier = Modifier.height(dimens.itemSpacing))
+                Text(text = totalFilesText, fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                Text(text = AppStrings.filesBackedUp, fontSize = dimens.subtitleSize, color = MutedForeground)
+            }
+        }
+        Card(
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(containerColor = Card),
+            shape = CardShape,
+            border = CardBorder,
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(modifier = Modifier.padding(dimens.cardPadding)) {
+                Box(
+                    modifier = Modifier
+                        .size(dimens.iconContainerSizeSmall)
+                        .clip(SmallIconShape)
+                        .background(PrimaryLight20),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_check_circle),
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.size(dimens.iconSize)
+                    )
+                }
+                Spacer(modifier = Modifier.height(dimens.itemSpacing))
+                Text(text = formattedTotalSize, fontSize = dimens.statNumberSize, fontWeight = FontWeight.Bold, color = Foreground)
+                Text(text = AppStrings.storageSaved, fontSize = dimens.subtitleSize, color = MutedForeground)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardBackupStatusCard(
+    lastBackupTime: Long,
+    lastJobRunTime: Long,
+    backupInterval: Long,
+    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+) {
+    val nextBackupTime = remember(lastJobRunTime, lastBackupTime, backupInterval) {
+        val now = System.currentTimeMillis()
+        val intervalMs = backupInterval * 60 * 1000
+        val baseTime = if (lastJobRunTime > 0) lastJobRunTime else lastBackupTime
+        val expectedNext = baseTime + intervalMs
+        if (expectedNext > now) expectedNext
+        else {
+            val timeSinceBase = now - baseTime
+            val cyclesMissed = timeSinceBase / intervalMs
+            baseTime + ((cyclesMissed + 1) * intervalMs)
+        }
+    }
+    val lastBackupFormatted = remember(lastBackupTime) { formatTimestamp(lastBackupTime) }
+    
+    Card(
+        modifier = Modifier
+            .padding(horizontal = dimens.screenPaddingHorizontal)
+            .fillMaxWidth()
+            .padding(bottom = dimens.sectionSpacing),
+        colors = CardDefaults.cardColors(containerColor = Card),
+        shape = CardShape,
+        border = CardBorder,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(dimens.cardPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(dimens.avatarSize)
+                    .clip(CircleShape)
+                    .background(SuccessLight),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_check_circle),
+                    contentDescription = null,
+                    tint = Success,
+                    modifier = Modifier.size(dimens.iconSize)
+                )
+            }
+            Spacer(modifier = Modifier.width(dimens.iconTextSpacing))
+            Column {
+                Text(text = AppStrings.lastBackupSuccess, fontSize = dimens.sectionHeaderSize, fontWeight = FontWeight.SemiBold, color = Foreground)
+                Text(text = lastBackupFormatted, fontSize = dimens.subtitleSize, color = MutedForeground)
+                if (lastJobRunTime > 0) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painter = painterResource(id = R.drawable.ic_loading), contentDescription = null, tint = MutedForeground, modifier = Modifier.size(dimens.iconSizeSmall))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        val lastJobRunFormatted = remember(lastJobRunTime) { formatTimestamp(lastJobRunTime) }
+                        Text(text = "${AppStrings.lastChecked}: $lastJobRunFormatted", fontSize = dimens.captionSize, lineHeight = dimens.subtitleLineHeight, color = MutedForeground)
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painter = painterResource(id = R.drawable.ic_history), contentDescription = null, tint = MutedForeground, modifier = Modifier.size(dimens.iconSizeSmall))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    val nextBackupFormatted = remember(nextBackupTime) { formatNextBackup(nextBackupTime) }
+                    Text(text = "${AppStrings.nextBackup}: $nextBackupFormatted", fontSize = dimens.captionSize, lineHeight = dimens.subtitleLineHeight, color = MutedForeground)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardRecentActivityCard(
+    recentLogs: List<UploadLog>,
+    dimens: com.nan.driveautobackup.ui.theme.AppDimensions
+) {
+    Card(
+        modifier = Modifier
+            .padding(horizontal = dimens.screenPaddingHorizontal)
+            .fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Card),
+        shape = CardShape,
+        border = CardBorder,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column {
+            recentLogs.forEachIndexed { index, log ->
+                ActivityRowInCard(log = log)
+                if (index < recentLogs.lastIndex) {
+                    Divider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Border
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -635,7 +618,7 @@ fun FolderCard(folder: BackupFolder) {
     val displayName = remember(folder.name) { 
         folder.name.substringAfterLast("/").substringAfterLast(":").ifEmpty { folder.name } 
     }
-    val sizeText = remember(folder.totalSize) { formatSize(folder.totalSize) }
+    val sizeText = remember(folder.totalSize) { FormatUtils.formatSize(folder.totalSize) }
 
     Card(
         modifier = Modifier
@@ -750,17 +733,6 @@ fun ActivityRowInCard(log: UploadLog) {
     }
 }
 
-private fun formatSize(size: Long): String {
-    val kb = size / 1024.0
-    val mb = kb / 1024.0
-    val gb = mb / 1024.0
-    return when {
-        gb >= 1.0 -> String.format("%.1f GB", gb)
-        mb >= 1.0 -> String.format("%.1f MB", mb)
-        kb >= 1.0 -> String.format("%.1f KB", kb)
-        else -> "$size B"
-    }
-}
 
 private val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
 private val fullDateFormat = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())

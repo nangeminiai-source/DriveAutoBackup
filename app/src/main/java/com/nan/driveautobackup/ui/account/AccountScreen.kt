@@ -36,8 +36,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.ui.auth.AuthViewModel
 import com.nan.driveautobackup.ui.components.*
-import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
 import com.nan.driveautobackup.ui.settings.SettingsViewModel
+import com.nan.driveautobackup.util.FormatUtils
 import com.nan.driveautobackup.ui.main.MainScreenState
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
@@ -53,15 +53,15 @@ fun AccountScreen(
     onLogout: () -> Unit,
     onNavigateToLegalScreen: (String) -> Unit,
     authViewModel: AuthViewModel,
-    dashboardViewModel: DashboardViewModel,
+    accountViewModel: AccountViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
     val account by authViewModel.user.collectAsState()
-    val totalFiles by dashboardViewModel.totalBackedUpFiles.collectAsState()
-    val totalSize by dashboardViewModel.totalSizeBackedUp.collectAsState()
-    val recentLogs by dashboardViewModel.recentLogs.collectAsState()
-    val storageQuota by dashboardViewModel.storageQuota.collectAsState()
+    val totalFiles by accountViewModel.totalBackedUpFiles.collectAsState()
+    val totalSize by accountViewModel.totalSizeBackedUp.collectAsState()
+    val storageQuota by accountViewModel.storageQuota.collectAsState()
+    val recentLogs by accountViewModel.recentLogs.collectAsState()
     
     // Dialog States (only for logout and rate - these stay as dialogs)
     var showRateDialog by remember { mutableStateOf(false) }
@@ -147,8 +147,8 @@ fun AccountScreen(
     }
     
     // Storage values from API
-    val usageGB = remember(storageQuota?.usage) { storageQuota?.let { formatSize(it.usage) } ?: "..." }
-    val limitGB = remember(storageQuota?.limit) { storageQuota?.let { formatSize(it.limit) } ?: "..." }
+    val usageGB = remember(storageQuota?.usage) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
+    val limitGB = remember(storageQuota?.limit) { storageQuota?.let { FormatUtils.formatSize(it.limit) } ?: "..." }
     val usageProgress = remember(storageQuota) {
         storageQuota?.let { 
             if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f 
@@ -464,10 +464,10 @@ private fun AccountMainContent(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         // Cached values to avoid formatSize recomposition
-                        val formattedTotalSizeText = remember(totalSize) { formatSize(totalSize) }
+                        val formattedTotalSizeText = remember(totalSize) { FormatUtils.formatSize(totalSize) }
                         val formattedLainnyaSizeText = remember(driveUsage, totalSize) {
                             val lainnyaSize = if (driveUsage > totalSize) driveUsage - totalSize else 0L
-                            formatSize(lainnyaSize)
+                            FormatUtils.formatSize(lainnyaSize)
                         }
                         
                         // Backup = file yang di-backup dari app ini
@@ -521,7 +521,7 @@ private fun AccountMainContent(
                             modifier = Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            val totalStatsText = remember(totalSize) { formatSize(totalSize) }
+                            val totalStatsText = remember(totalSize) { FormatUtils.formatSize(totalSize) }
                             Text(
                                 text = totalStatsText,
                                 fontSize = dimens.statNumberSize,
@@ -781,25 +781,14 @@ fun AccountContent(
     onLogout: () -> Unit,
     onNavigateToLegalScreen: (String) -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
-    dashboardViewModel: DashboardViewModel = hiltViewModel(),
+    accountViewModel: AccountViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) = AccountScreen(
     onLogout = onLogout,
     onNavigateToLegalScreen = onNavigateToLegalScreen,
     modifier = Modifier,
     authViewModel = authViewModel,
-    dashboardViewModel = dashboardViewModel,
+    accountViewModel = accountViewModel,
     settingsViewModel = settingsViewModel
 )
 
-private fun formatSize(size: Long): String {
-    val kb = size / 1024.0
-    val mb = kb / 1024.0
-    val gb = mb / 1024.0
-    return when {
-        gb >= 1.0 -> String.format("%.1f GB", gb)
-        mb >= 1.0 -> String.format("%.1f MB", mb)
-        kb >= 1.0 -> String.format("%.1f KB", kb)
-        else -> "$size B"
-    }
-}
