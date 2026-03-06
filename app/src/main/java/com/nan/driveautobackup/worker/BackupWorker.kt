@@ -92,7 +92,9 @@ class BackupWorker @AssistedInject constructor(
         
         // ============ RECORD JOB RUN TIME ============
         // Track when this job runs (for accurate "Backup berikutnya" calculation)
-        settingsRepository.setLastJobRunTime(System.currentTimeMillis())
+        // Fire-and-forget: DataStore write runs in background so worker starts immediately
+        val jobRunTime = System.currentTimeMillis()
+        CoroutineScope(Dispatchers.IO).launch { settingsRepository.setLastJobRunTime(jobRunTime) }
         
         // ============ CLEANUP OLD CACHE ============
         // Delete any leftover temp files from previous runs (crash, force stop, etc.)
