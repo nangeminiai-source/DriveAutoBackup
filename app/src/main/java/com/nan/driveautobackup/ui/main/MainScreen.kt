@@ -34,6 +34,7 @@ import com.nan.driveautobackup.ui.settings.SettingsViewModel
 import com.nan.driveautobackup.ui.history.HistoryScreen
 import com.nan.driveautobackup.ui.account.AccountScreen
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 import com.nan.driveautobackup.ui.folders.FolderSettingsScreen
@@ -292,10 +293,10 @@ fun MainScreen(
 
                 // Closing last screen: slide out to right
                 targetState == null && initialState != null ->
-                    (EnterTransition.None togetherWith slideOutHorizontally(
+                    EnterTransition.None togetherWith slideOutHorizontally(
                         targetOffsetX = { it },
                         animationSpec = tween(300)
-                    )).apply { targetContentZIndex = -1f }
+                    )
 
                 // Nested forward (e.g. Security → Privacy Policy)
                 isForward ->
@@ -309,27 +310,26 @@ fun MainScreen(
 
                 // Nested back (e.g. Privacy Policy → Security)
                 else ->
-                    (slideInHorizontally(
+                    slideInHorizontally(
                         initialOffsetX = { -it / 3 },
                         animationSpec = tween(300)
                     ) togetherWith slideOutHorizontally(
                         targetOffsetX = { it },
                         animationSpec = tween(300)
-                    )).apply { targetContentZIndex = -1f }
+                    )
             }
         },
         label = "legalScreenTransition"
     ) { screen ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (screen != null) Modifier.background(Background)
-                    else Modifier
-                )
-        ) {
-            screen?.let {
-                when (it) {
+        if (screen != null) {
+            // Surface with forced graphicsLayer to block elevated siblings (bottomBar shadow)
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.999f },
+                color = Background
+            ) {
+                when (screen) {
                     "security_privacy" -> SecurityPrivacyScreen(
                         onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
                         onNavigateToPrivacyPolicy = { legalScreenStack = legalScreenStack + "privacy_policy" },
@@ -371,6 +371,9 @@ fun MainScreen(
                     }
                 }
             }
+        } else {
+            // Transparent dummy for exit animation
+            Box(modifier = Modifier.fillMaxSize())
         }
     }
     }  // End Box

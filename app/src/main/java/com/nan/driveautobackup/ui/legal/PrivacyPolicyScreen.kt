@@ -49,7 +49,7 @@ fun PrivacyPolicyScreen(
             )
         ) {
             // Pendahuluan
-            item(key = "intro") {
+            item {
                 Column {
                     LegalParagraph(AppStrings.ppIntro1)
                     LegalParagraph(AppStrings.ppIntro2)
@@ -57,7 +57,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 1
-            item(key = "s1") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection1Title)
                     LegalParagraph(AppStrings.ppSection1Desc)
@@ -69,7 +69,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 2
-            item(key = "s2") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection2Title)
                     LegalParagraph(AppStrings.ppSection2Desc)
@@ -80,7 +80,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 3 - PENTING
-            item(key = "s3") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection3Title)
                     
@@ -117,7 +117,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 4
-            item(key = "s4") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection4Title)
                     LegalBulletPoint(AppStrings.ppSecurityBullet1)
@@ -127,7 +127,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 5
-            item(key = "s5") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection5Title)
                     LegalParagraph(AppStrings.ppSection5Desc)
@@ -135,7 +135,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 6
-            item(key = "s6") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection6Title)
                     LegalParagraph(AppStrings.ppSection6Desc)
@@ -146,7 +146,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 7
-            item(key = "s7") {
+            item {
                 Column {
                     LegalSectionHeader(AppStrings.ppSection7Title)
                     LegalParagraph(AppStrings.ppSection7Desc)
@@ -154,7 +154,7 @@ fun PrivacyPolicyScreen(
             }
             
             // Section 8
-            item(key = "s8") {
+            item {
                 Column(modifier = Modifier.padding(bottom = dimens.sectionSpacing)) {
                     LegalSectionHeader(AppStrings.ppSection8Title)
                     LegalParagraph(AppStrings.ppSection8Desc)
