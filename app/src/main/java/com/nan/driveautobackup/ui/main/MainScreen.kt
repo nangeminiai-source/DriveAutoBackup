@@ -128,12 +128,16 @@ fun MainScreen(
     // Scroll states hoisted outside AnimatedContent to survive screen recreation
     val securityPrivacyScrollState = remember { LazyListState() }
     val aboutAppScrollState = remember { LazyListState() }
+    val privacyPolicyScrollState = remember { LazyListState() }
+    val termsOfServiceScrollState = remember { LazyListState() }
     
     // Reset scroll to top when legal overlay fully closes (back to Account)
     LaunchedEffect(legalScreenStack.isEmpty()) {
         if (legalScreenStack.isEmpty()) {
             securityPrivacyScrollState.scrollToItem(0)
             aboutAppScrollState.scrollToItem(0)
+            privacyPolicyScrollState.scrollToItem(0)
+            termsOfServiceScrollState.scrollToItem(0)
         }
     }
     
@@ -316,7 +320,14 @@ fun MainScreen(
         },
         label = "legalScreenTransition"
     ) { screen ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (screen != null) Modifier.background(Background)
+                    else Modifier
+                )
+        ) {
             screen?.let {
                 when (it) {
                     "security_privacy" -> SecurityPrivacyScreen(
@@ -339,10 +350,12 @@ fun MainScreen(
                         lazyListState = aboutAppScrollState
                     )
                     "privacy_policy" -> PrivacyPolicyScreen(
-                        onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                        onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                        lazyListState = privacyPolicyScrollState
                     )
                     "terms_of_service" -> TermsOfServiceScreen(
-                        onBack = { legalScreenStack = legalScreenStack.dropLast(1) }
+                        onBack = { legalScreenStack = legalScreenStack.dropLast(1) },
+                        lazyListState = termsOfServiceScrollState
                     )
                     "folder_settings" -> selectedFolderForSettings?.let { folder ->
                         FolderSettingsScreen(

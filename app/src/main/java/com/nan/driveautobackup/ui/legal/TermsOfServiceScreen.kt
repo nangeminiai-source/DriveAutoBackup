@@ -3,6 +3,7 @@ package com.nan.driveautobackup.ui.legal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -11,10 +12,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nan.driveautobackup.ui.theme.*
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 
 /**
  * Halaman Syarat & Ketentuan (Terms of Service) - Full Screen
@@ -22,10 +19,10 @@ import androidx.compose.runtime.remember
  */
 @Composable
 fun TermsOfServiceScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    lazyListState: LazyListState = LazyListState()
 ) {
     val dimens = AppDimens.get()
-    val listState = rememberLazyListState()
     
     Column(
         modifier = Modifier
@@ -42,7 +39,7 @@ fun TermsOfServiceScreen(
         
         // Scrollable content
         LazyColumn(
-            state = listState,
+            state = lazyListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = dimens.screenPaddingHorizontal,
