@@ -135,19 +135,29 @@ class BackupWorker @AssistedInject constructor(
         
         // Fetch valid persisted URIs once before loop
         val persistedUris = applicationContext.contentResolver.persistedUriPermissions.map { it.uri.toString() }.toSet()
+        // Build a stable remote-folder route per saved source folder.
+        // This keeps existing names for non-conflicting folders, but disambiguates
+        // folders that share the same leaf name (for example DCIM/Camera and Pictures/Camera).
+        val folderRoutes = buildSourceFolderRoutes(folders)
         // Build lookup map once (avoid re-querying DB inside loop)
         val foldersByUri = folders.associateBy { it.uriString }
         
         for (folder in enabledFolders) {
             try {
+                val folderRoute = folderRoutes[folder.uriString]
+                    ?: SourceFolderRoute(
+                        remoteFolderName = folder.name,
+                        logFolderName = folder.name
+                    )
+
                 // Pre-check SAF permission
                 if (!persistedUris.contains(folder.uriString)) {
                     // Log failure due to revoked permission
                     logDao.insertLog(
                         UploadLog(
-                            fileName = "Folder: ${folder.name}",
+                            fileName = "Folder: ${folderRoute.logFolderName}",
                             filePath = folder.uriString,
-                            folderName = folder.name,
+                            folderName = folderRoute.logFolderName,
                             fileSize = 0L,
                             status = UploadStatus.FAILED,
                             timestamp = System.currentTimeMillis(),
@@ -168,12 +178,12 @@ class BackupWorker @AssistedInject constructor(
                 val docDir = DocumentFile.fromTreeUri(applicationContext, uri) ?: continue
                 
                 // Create Remote Folder for this source
-                val remoteFolderId = getOrCreateSubFolder(folder.name, rootFolderId) ?: continue
+                val remoteFolderId = getOrCreateSubFolder(folderRoute.remoteFolderName, rootFolderId) ?: continue
 
                 // ============ RECURSIVE BACKUP ============
                 // Resolve per-folder auto-delete: use folder's custom setting if not global
                 val folderAutoDeleteAge = if (refreshedFolder.useGlobalSettings) autoDeleteAge else (refreshedFolder.autoDeleteAge ?: autoDeleteAge)
-                val (s, f) = processFolder(docDir, remoteFolderId, folder.name, folderAutoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, refreshedFolder, globalSettings)
+                val (s, f) = processFolder(docDir, remoteFolderId, folderRoute.logFolderName, folderAutoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious, safetyCheckEnabled, refreshedFolder, globalSettings)
                 
                 // Check for pause signal (network went down)
                 if (s == -1 && f == -1) {
@@ -744,6 +754,156 @@ class BackupWorker @AssistedInject constructor(
         // This is invisible to the user and survives rename/move
         private const val APP_PROPERTY_KEY = "app"
         private const val APP_PROPERTY_VALUE = "DriveAutoBackup"
+    }
+
+    private data class SourceFolderRoute(
+        val remoteFolderName: String,
+        val logFolderName: String
+    )
+
+    private data class SourceFolderContext(
+        val folder: BackupFolder,
+        val leafName: String,
+        val readablePath: String,
+        val pathSegments: List<String>,
+        val rootLabel: String
+    )
+
+    private fun buildSourceFolderRoutes(folders: List<BackupFolder>): Map<String, SourceFolderRoute> {
+        val contexts = folders.map { buildSourceFolderContext(it) }
+        val contextsByUri = contexts.associateBy { it.folder.uriString }
+        val routes = mutableMapOf<String, SourceFolderRoute>()
+
+        contexts.groupBy { it.leafName }.forEach { (_, group) ->
+            if (group.size == 1) {
+                val context = group.first()
+                routes[context.folder.uriString] = SourceFolderRoute(
+                    remoteFolderName = context.leafName,
+                    logFolderName = context.folder.name.ifBlank { context.readablePath }
+                )
+                return@forEach
+            }
+
+            val uniqueRemoteNames = buildDisambiguatedRemoteNames(group)
+            group.forEach { context ->
+                routes[context.folder.uriString] = SourceFolderRoute(
+                    remoteFolderName = uniqueRemoteNames.getValue(context.folder.uriString),
+                    logFolderName = context.readablePath
+                )
+            }
+        }
+
+        return ensureUniqueRemoteFolderNames(routes, contextsByUri)
+    }
+
+    private fun buildSourceFolderContext(folder: BackupFolder): SourceFolderContext {
+        val rawPath = Uri.parse(folder.uriString).lastPathSegment.orEmpty()
+        val readablePath = when {
+            rawPath == "home:" -> "Documents"
+            rawPath.startsWith("home:") -> "Documents/${rawPath.removePrefix("home:")}"
+            rawPath.startsWith("primary:") -> rawPath.removePrefix("primary:")
+            rawPath.contains(":") -> rawPath.replace(":", "/")
+            rawPath.isNotBlank() -> rawPath
+            else -> folder.name
+        }
+            .trim('/')
+            .ifBlank { folder.name.ifBlank { "Folder" } }
+
+        val pathSegments = readablePath
+            .split("/")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .ifEmpty { listOf(folder.name.ifBlank { "Folder" }) }
+
+        val leafName = pathSegments.last().ifBlank { folder.name.ifBlank { "Folder" } }
+        val rootLabel = when {
+            rawPath == "home:" || rawPath.startsWith("home:") -> "Documents"
+            rawPath.startsWith("primary:") -> "Primary"
+            rawPath.contains(":") -> rawPath.substringBefore(":").replaceFirstChar { firstChar ->
+                if (firstChar.isLowerCase()) firstChar.uppercase() else firstChar.toString()
+            }
+            else -> pathSegments.first()
+        }
+
+        return SourceFolderContext(
+            folder = folder,
+            leafName = leafName,
+            readablePath = readablePath,
+            pathSegments = pathSegments,
+            rootLabel = rootLabel
+        )
+    }
+
+    private fun buildDisambiguatedRemoteNames(group: List<SourceFolderContext>): Map<String, String> {
+        val maxDepth = group.maxOf { maxOf(1, it.pathSegments.size - 1) }
+
+        for (depth in 1..maxDepth) {
+            val candidates = group.associate { context ->
+                context.folder.uriString to buildDisambiguatedFolderName(context, depth)
+            }
+
+            if (candidates.values.distinct().size == group.size) {
+                return candidates
+            }
+        }
+
+        return group.associate { context ->
+            val baseName = buildDisambiguatedFolderName(context, maxDepth)
+            context.folder.uriString to "$baseName [${buildStableFolderSuffix(context.folder.uriString)}]"
+        }
+    }
+
+    private fun buildDisambiguatedFolderName(context: SourceFolderContext, depth: Int): String {
+        val ancestors = context.pathSegments.dropLast(1)
+        val suffix = if (ancestors.isNotEmpty()) {
+            ancestors.takeLast(depth.coerceAtMost(ancestors.size)).joinToString(" > ")
+        } else {
+            context.rootLabel
+        }
+
+        return if (suffix.isBlank() || suffix.equals(context.leafName, ignoreCase = true)) {
+            context.leafName
+        } else {
+            "${context.leafName} ($suffix)"
+        }
+    }
+
+    private fun buildStableFolderSuffix(value: String): String {
+        val digest = MessageDigest.getInstance("MD5")
+            .digest(value.toByteArray(Charsets.UTF_8))
+
+        return digest.joinToString("") { "%02x".format(it) }.take(6)
+    }
+
+    private fun ensureUniqueRemoteFolderNames(
+        routes: Map<String, SourceFolderRoute>,
+        contextsByUri: Map<String, SourceFolderContext>
+    ): Map<String, SourceFolderRoute> {
+        val resolvedRoutes = routes.toMutableMap()
+        var hasDuplicates: Boolean
+
+        do {
+            hasDuplicates = false
+
+            resolvedRoutes.entries
+                .groupBy { it.value.remoteFolderName }
+                .values
+                .filter { it.size > 1 }
+                .forEach { duplicates ->
+                    hasDuplicates = true
+
+                    duplicates.forEach { entry ->
+                        val context = contextsByUri[entry.key]
+                        val stableName = context?.let {
+                            "${entry.value.remoteFolderName} [${buildStableFolderSuffix(it.folder.uriString)}]"
+                        } ?: "${entry.value.remoteFolderName} [${buildStableFolderSuffix(entry.key)}]"
+
+                        resolvedRoutes[entry.key] = entry.value.copy(remoteFolderName = stableName)
+                    }
+                }
+        } while (hasDuplicates)
+
+        return resolvedRoutes
     }
     
     /**
