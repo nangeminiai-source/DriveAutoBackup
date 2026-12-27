@@ -32,7 +32,7 @@ object DatabaseModule {
     }
     
     // Migration: Add per-folder settings columns for custom file type, size, and auto-delete
-    private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+    val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE backup_folders ADD COLUMN deleteSince INTEGER")
             db.execSQL("ALTER TABLE backup_folders ADD COLUMN includeOlder INTEGER")
