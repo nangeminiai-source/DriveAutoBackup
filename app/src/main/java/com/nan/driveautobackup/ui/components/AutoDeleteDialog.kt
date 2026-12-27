@@ -63,7 +63,7 @@ fun AutoDeleteDialog(
     }
     
     // Track selected age locally
-    var selectedAge by remember { mutableStateOf(currentAge) }
+    var selectedAge by remember { androidx.compose.runtime.mutableLongStateOf(currentAge) }
     
     // Checkbox: apply to previously uploaded files
     // Initialize directly from the saved boolean state
@@ -342,6 +342,7 @@ fun AutoDeleteDialog(
                         onAgeSelected(finalAge, applyToPrevious)
                         onDismiss()
                     },
+                    enabled = !isCustomMode || (customDays.toIntOrNull() ?: 0) in 1..365,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dimens.buttonHeight),

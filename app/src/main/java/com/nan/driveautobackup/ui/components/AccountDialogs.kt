@@ -201,74 +201,10 @@ fun AboutAppDialog(onDismiss: () -> Unit) {
 @Composable
 fun RateAppDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var rating by remember { mutableIntStateOf(0) }
-    
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = Card)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = AppStrings.rateAppTitle,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Foreground
-                )
-                Text(
-                    text = AppStrings.rateAppQuestion,
-                    fontSize = 14.sp,
-                    color = MutedForeground,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 24.dp)
-                )
-                
-                // Stars
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    for (i in 1..5) {
-                        Icon(
-                            imageVector = if (i <= rating) Icons.Filled.Star else Icons.Outlined.Star,
-                            contentDescription = null,
-                            tint = if (i <= rating) YellowDark else MutedForeground,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable { rating = i }
-                                .padding(4.dp)
-                        )
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(24.dp))
-                
-                Button(
-                    onClick = {
-                        Toast.makeText(context, AppStrings.thankYouRating, Toast.LENGTH_SHORT).show()
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = rating > 0,
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Primary,
-                        disabledContainerColor = Muted
-                    )
-                ) {
-                    Text(AppStrings.submitRating, fontWeight = FontWeight.SemiBold)
-                }
-                
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    Text(AppStrings.maybeLater, color = MutedForeground)
-                }
-            }
-        }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val uri = android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + context.packageName)
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+            .onFailure { Toast.makeText(context, "Google Play tidak tersedia", Toast.LENGTH_SHORT).show() }
+        onDismiss()
     }
 }

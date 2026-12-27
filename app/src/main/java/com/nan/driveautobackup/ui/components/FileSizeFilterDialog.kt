@@ -53,7 +53,7 @@ fun FileSizeFilterDialog(
     
     // Local state for the dialog
     var isCustomMode by remember { mutableStateOf(initialPresetIndex == -1) }
-    var selectedPresetIndex by remember { mutableStateOf(initialPresetIndex) }
+    var selectedPresetIndex by remember { androidx.compose.runtime.mutableIntStateOf(initialPresetIndex) }
     
     // Local state for custom values
     var customMinMB by remember { 
@@ -190,7 +190,7 @@ fun FileSizeFilterDialog(
                             BasicTextField(
                                 value = customMinMB,
                                 onValueChange = { 
-                                    if (it.all { char -> char.isDigit() }) {
+                                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
                                         val value = it.toLongOrNull() ?: 0L
                                         customMinMB = if (value > 10000) "10000" else it
                                         sizeError = null // clear error on edit
@@ -242,7 +242,7 @@ fun FileSizeFilterDialog(
                             BasicTextField(
                                 value = customMaxMB,
                                 onValueChange = { 
-                                    if (it.all { char -> char.isDigit() }) {
+                                    if (it.length <= 6 && it.all { char -> char.isDigit() }) {
                                         val value = it.toLongOrNull() ?: 0L
                                         customMaxMB = if (value > 10000) "10000" else it
                                         sizeError = null // clear error on edit

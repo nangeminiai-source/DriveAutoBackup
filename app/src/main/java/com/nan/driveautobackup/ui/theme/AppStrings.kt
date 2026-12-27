@@ -41,7 +41,7 @@ object AppStrings {
         get() = if (language == "en") "Files backed up" else "File di-backup"
     
     val storageSaved: String
-        get() = if (language == "en") "Storage saved" else "Storage dihemat"
+        get() = if (language == "en") "Verified size" else "Ukuran terverifikasi"
     
     val backupNow: String
         get() = if (language == "en") "Backup Now" else "Backup Sekarang"
@@ -50,13 +50,13 @@ object AppStrings {
         get() = if (language == "en") "Processing Backup..." else "Memproses Backup..."
     
     val lastBackupSuccess: String
-        get() = if (language == "en") "Last Backup Successful" else "Backup Terakhir Berhasil"
+        get() = if (language == "en") "Last verified" else "Verifikasi terakhir"
     
     val lastChecked: String
         get() = if (language == "en") "Last checked" else "Terakhir dicek"
     
     val nextBackup: String
-        get() = if (language == "en") "Next backup" else "Backup berikutnya"
+        get() = if (language == "en") "Estimated next run" else "Estimasi berikutnya"
     
     val activeFolders: String
         get() = if (language == "en") "Active Folders" else "Folder Aktif"
@@ -100,16 +100,16 @@ object AppStrings {
     
     // ============ ACCOUNT SCREEN ============
     val successRate: String
-        get() = if (language == "en") "Success rate" else "Tingkat sukses"
+        get() = if (language == "en") "Success (last 50)" else "Sukses (50 terakhir)"
     
     val totalBackupFiles: String
-        get() = if (language == "en") "Total file backup" else "Total file backup"
+        get() = if (language == "en") "Verified files" else "File terverifikasi"
     
     val storageSavedLabel: String
-        get() = if (language == "en") "Storage saved" else "Storage dihemat"
+        get() = if (language == "en") "Verified size" else "Ukuran terverifikasi"
     
     val daysActive: String
-        get() = if (language == "en") "Days active" else "Hari aktif"
+        get() = if (language == "en") "Active days (last 50)" else "Hari aktif (50 terakhir)"
     
     val backupStats: String
         get() = if (language == "en") "Backup Statistics" else "Statistik Backup"
@@ -236,7 +236,7 @@ object AppStrings {
         get() = if (language == "en") "History" else "Riwayat"
     
     val historySubtitle: String
-        get() = if (language == "en") "See all backup activities" else "Lihat semua aktivitas backup"
+        get() = if (language == "en") "Page totals · up to 2,000 events" else "Total halaman ini · maks. 2.000 aktivitas"
     
     val all: String
         get() = if (language == "en") "All" else "Semua"
@@ -342,9 +342,9 @@ object AppStrings {
     
     val logoutDialogMessage: String
         get() = if (language == "en") 
-            "You will be logged out of Google Drive. Automatic backup will stop until you log in again."
+            "You will be logged out of Google Drive. Folder choices, activity and settings will be cleared. Drive files are kept."
         else 
-            "Kamu akan keluar dari akun Google Drive. Backup otomatis akan berhenti sampai kamu login kembali."
+            "Kamu akan keluar dari akun Google Drive. Daftar folder, riwayat dan pengaturan lokal akan dibersihkan. File Drive tetap ada."
     
     val logout: String
         get() = if (language == "en") "Log Out" else "Keluar"

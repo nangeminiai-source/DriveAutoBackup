@@ -186,8 +186,8 @@ fun FolderSettingsScreen(
                             checked = useGlobal,
                             onCheckedChange = { 
                                 useGlobal = it
-                        includeOlder = false
-                        deleteSince = null
+                                includeOlder = false
+                                deleteSince = null
                                 if (it) {
                                     // Reset to null (will use global)
                                     filterImages = null

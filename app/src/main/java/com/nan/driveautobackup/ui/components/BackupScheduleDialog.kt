@@ -41,7 +41,7 @@ fun BackupScheduleDialog(
     )
     
     // Local state — only saved when user presses "Selesai"
-    var selectedInterval by remember { mutableStateOf(currentInterval) }
+    var selectedInterval by remember { androidx.compose.runtime.mutableLongStateOf(currentInterval) }
     
     Dialog(onDismissRequest = onDismiss) {
         Card(
