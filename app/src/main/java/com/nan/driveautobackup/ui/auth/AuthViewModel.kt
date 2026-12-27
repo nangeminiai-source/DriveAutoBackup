@@ -33,8 +33,7 @@ class AuthViewModel @Inject constructor(
 
     fun signOut() {
         viewModelScope.launch {
-            authRepository.signOut()
-            _user.value = null
+            if (authRepository.signOut()) _user.value = null
         }
     }
 }

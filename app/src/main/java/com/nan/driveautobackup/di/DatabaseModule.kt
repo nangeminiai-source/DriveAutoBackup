@@ -5,7 +5,7 @@ import androidx.room.Room
 import com.nan.driveautobackup.data.local.AppDatabase
 import com.nan.driveautobackup.data.local.BackupFolderDao
 import com.nan.driveautobackup.data.local.FolderCacheDao
-import com.nan.driveautobackup.data.local.ResumeSessionDao
+import com.nan.driveautobackup.data.local.SyncDao
 import com.nan.driveautobackup.data.local.UploadLogDao
 import com.nan.driveautobackup.util.Constants
 import dagger.Module
@@ -27,12 +27,26 @@ object DatabaseModule {
             AppDatabase::class.java,
             Constants.DATABASE_NAME
         )
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
-            .fallbackToDestructiveMigration() // Clear DB on schema change (fallback if migration fails)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
     }
     
     // Migration: Add per-folder settings columns for custom file type, size, and auto-delete
+    private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN deleteSince INTEGER")
+            db.execSQL("ALTER TABLE backup_folders ADD COLUMN includeOlder INTEGER")
+            db.execSQL("ALTER TABLE upload_logs ADD COLUMN sourceUri TEXT")
+            // Legacy success rows and sessions did not verify content or bind a version.
+            db.execSQL("DELETE FROM upload_logs WHERE status='SUCCESS'")
+            db.execSQL("UPDATE backup_folders SET autoDeleteAge=0 WHERE useGlobalSettings=0")
+            db.execSQL("DROP TABLE IF EXISTS resume_sessions")
+            db.execSQL("CREATE TABLE proof (path TEXT NOT NULL PRIMARY KEY, source TEXT NOT NULL, parent TEXT NOT NULL, driveId TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, verifiedAt INTEGER NOT NULL, deletedAt INTEGER)")
+            db.execSQL("CREATE UNIQUE INDEX index_proof_driveId ON proof(driveId)")
+            db.execSQL("CREATE TABLE pending (path TEXT NOT NULL PRIMARY KEY, target TEXT NOT NULL, fingerprint TEXT NOT NULL, session TEXT, created INTEGER NOT NULL)")
+        }
+    }
+
     private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
         override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE backup_folders ADD COLUMN useGlobalSettings INTEGER NOT NULL DEFAULT 1")
@@ -103,7 +117,7 @@ object DatabaseModule {
     }
     
     @Provides
-    fun provideResumeSessionDao(database: AppDatabase): ResumeSessionDao {
-        return database.resumeSessionDao()
+    fun provideSyncDao(database: AppDatabase): SyncDao {
+        return database.sync()
     }
 }

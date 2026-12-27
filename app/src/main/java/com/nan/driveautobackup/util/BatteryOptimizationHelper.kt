@@ -54,9 +54,7 @@ object BatteryOptimizationHelper {
             return null
         }
         
-        return Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-            data = Uri.parse("package:${context.packageName}")
-        }
+        return createBatteryOptimizationSettingsIntent()
     }
     
     /**

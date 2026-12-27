@@ -84,11 +84,7 @@ fun SettingsScreen(
             audio = filterAudio,
             others = filterOthers,
             onFilterChanged = { img, vid, doc, aud, oth ->
-                viewModel.setFilterImages(img)
-                viewModel.setFilterVideos(vid)
-                viewModel.setFilterDocuments(doc)
-                viewModel.setFilterAudio(aud)
-                viewModel.setFilterOthers(oth)
+                viewModel.filters(img, vid, doc, aud, oth)
             },
             onDismiss = { showFilterDialog = false }
         )
@@ -100,8 +96,7 @@ fun SettingsScreen(
             currentMinSize = minFileSize,
             currentMaxSize = maxFileSize,
             onSizeSelected = { min, max ->
-                viewModel.setMinFileSize(min)
-                viewModel.setMaxFileSize(max)
+                viewModel.sizes(min, max)
             },
             onDismiss = { showMinSizeDialog = false }
         )

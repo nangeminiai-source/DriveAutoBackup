@@ -60,7 +60,7 @@ class BootReceiver : BroadcastReceiver() {
                 .setConstraints(constraints)
                 .addTag("backup_job")
                 .setBackoffCriteria(
-                    BackoffPolicy.LINEAR,
+                    BackoffPolicy.EXPONENTIAL,
                     15, TimeUnit.SECONDS
                 )
                 .build()

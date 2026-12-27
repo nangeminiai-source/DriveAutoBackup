@@ -57,6 +57,14 @@ class SettingsViewModel @Inject constructor(
     val filterOthers = settingsRepository.filterOthersFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     
+    fun filters(images: Boolean, videos: Boolean, docs: Boolean, audio: Boolean, others: Boolean) {
+        viewModelScope.launch { settingsRepository.filters(images, videos, docs, audio, others) }
+    }
+
+    fun sizes(min: Long, max: Long) {
+        viewModelScope.launch { settingsRepository.sizes(min, max) }
+    }
+
     fun setFilterImages(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setFilterImages(enabled) }
     }

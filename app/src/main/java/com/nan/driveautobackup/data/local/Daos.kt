@@ -16,6 +16,15 @@ interface BackupFolderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: BackupFolder)
 
+    @Query("SELECT * FROM backup_folders WHERE uriString=:uri")
+    suspend fun find(uri: String): BackupFolder?
+
+    @Query("UPDATE backup_folders SET totalFiles=:count, totalSize=:size, lastScanTime=:now WHERE uriString=:uri")
+    suspend fun stats(uri: String, count: Int, size: Long, now: Long)
+
+    @Query("UPDATE backup_folders SET isEnabled=:enabled WHERE uriString=:uri")
+    suspend fun enable(uri: String, enabled: Boolean)
+
     @Delete
     suspend fun deleteFolder(folder: BackupFolder)
     
@@ -58,13 +67,22 @@ interface UploadLogDao {
     
     // --- Aggregate queries (for Dashboard stats without loading all logs into memory) ---
     
-    @Query("SELECT COUNT(*) FROM upload_logs WHERE status = 'SUCCESS'")
+    @Query("SELECT COUNT(*) FROM proof")
     fun getSuccessCount(): Flow<Int>
     
-    @Query("SELECT COALESCE(SUM(fileSize), 0) FROM upload_logs WHERE status = 'SUCCESS'")
+    @Query("SELECT COALESCE(SUM(bytes), 0) FROM proof")
     fun getSuccessTotalSize(): Flow<Long>
     
-    @Query("SELECT * FROM upload_logs ORDER BY timestamp DESC LIMIT :limit")
+    @Query("SELECT MAX(verifiedAt) FROM proof")
+    fun lastVerified(): Flow<Long?>
+
+    @Query("SELECT * FROM upload_logs WHERE (:filter IS NULL OR status=:filter) ORDER BY timestamp DESC,id DESC LIMIT :limit OFFSET :offset")
+    fun page(filter: String?, limit: Int, offset: Int): Flow<List<UploadLog>>
+
+    @Query("DELETE FROM upload_logs WHERE id NOT IN (SELECT id FROM upload_logs ORDER BY id DESC LIMIT 2000)")
+    suspend fun trim()
+
+    @Query("SELECT * FROM upload_logs ORDER BY timestamp DESC,id DESC LIMIT :limit")
     fun getRecentLogs(limit: Int): Flow<List<UploadLog>>
 }
 
@@ -91,29 +109,29 @@ interface FolderCacheDao {
     suspend fun deleteAll()
 }
 
-/**
- * DAO for resumable upload sessions.
- * Manages session URIs for interrupted large file uploads.
- */
 @Dao
-interface ResumeSessionDao {
-    // Find existing session for a file (to resume interrupted upload)
-    @Query("SELECT * FROM resume_sessions WHERE filePath = :path LIMIT 1")
-    suspend fun getByPath(path: String): ResumeSession?
+interface SyncDao {
+    @Query("SELECT * FROM proof WHERE path=:path")
+    suspend fun proof(path: String): Proof?
 
-    // Save or update session
+    @Query("SELECT * FROM proof WHERE driveId=:id")
+    suspend fun byId(id: String): Proof?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(session: ResumeSession)
+    suspend fun save(proof: Proof)
 
-    // Remove session (after successful upload or expired)
-    @Query("DELETE FROM resume_sessions WHERE filePath = :path")
-    suspend fun deleteByPath(path: String)
+    @Query("SELECT * FROM pending WHERE path=:path")
+    suspend fun pending(path: String): Pending?
 
-    // Clean up expired sessions (older than 7 days — Google's limit)
-    @Query("DELETE FROM resume_sessions WHERE createdAt < :expiryTime")
-    suspend fun deleteExpired(expiryTime: Long)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(pending: Pending)
 
-    // Clear all sessions (for logout cleanup)
-    @Query("DELETE FROM resume_sessions")
-    suspend fun deleteAll()
+    @Query("DELETE FROM pending WHERE path=:path")
+    suspend fun done(path: String)
+
+    @Query("DELETE FROM proof")
+    suspend fun clearProofs()
+
+    @Query("DELETE FROM pending")
+    suspend fun clearPending()
 }

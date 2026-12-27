@@ -53,9 +53,9 @@ fun AccountScreen(
     onLogout: () -> Unit,
     onNavigateToLegalScreen: (String) -> Unit,
     authViewModel: AuthViewModel,
-    accountViewModel: AccountViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accountViewModel: AccountViewModel = hiltViewModel()
 ) {
     val account by authViewModel.user.collectAsState()
     val totalFiles by accountViewModel.totalBackedUpFiles.collectAsState()

@@ -22,7 +22,9 @@ data class BackupFolder(
     val filterOthers: Boolean? = null,
     val minFileSize: Long? = null,
     val maxFileSize: Long? = null,
-    val autoDeleteAge: Long? = null
+    val autoDeleteAge: Long? = null,
+    val deleteSince: Long? = null,
+    val includeOlder: Boolean? = null
 )
 
 @Entity(
@@ -39,7 +41,8 @@ data class UploadLog(
     val status: UploadStatus,
     val timestamp: Long = System.currentTimeMillis(),
     val driveFileId: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val sourceUri: String? = null
 )
 
 enum class UploadStatus {
@@ -60,22 +63,18 @@ data class FolderCache(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-/**
- * Stores resumable upload session URI for interrupted uploads.
- * When an upload is interrupted (network error), the session URI is saved here.
- * On next backup run, BackupWorker checks this table first to resume from progress.
- * 
- * Session URIs expire after 1 week (Google's limit).
- * Each entry is ~200 bytes — negligible storage impact.
- */
-@Entity(tableName = "resume_sessions")
-data class ResumeSession(
-    @PrimaryKey val filePath: String,      // Unique key = full file path
-    val sessionUri: String,                // Google's resumable session URL
-    val fileName: String,
-    val mimeType: String,
-    val fileSize: Long,
-    val parentFolderId: String?,
-    val bytesUploaded: Long = 0,           // Last known uploaded bytes
-    val createdAt: Long = System.currentTimeMillis()
+// Durable state, independent of the rolling activity log.
+@Entity(tableName = "proof", indices = [androidx.room.Index("driveId", unique = true)])
+data class Proof(
+    @PrimaryKey val path: String, val source: String, val parent: String,
+    val driveId: String, val name: String, val bytes: Long, val sha256: String,
+    val verifiedAt: Long, val deletedAt: Long? = null
+)
+
+// Persist the proposed Drive ID BEFORE create. A lost response can then be
+// reconciled by ID instead of issuing another create under the same name.
+@Entity(tableName = "pending")
+data class Pending(
+    @PrimaryKey val path: String, val target: String, val fingerprint: String,
+    val session: String? = null, val created: Long = System.currentTimeMillis()
 )

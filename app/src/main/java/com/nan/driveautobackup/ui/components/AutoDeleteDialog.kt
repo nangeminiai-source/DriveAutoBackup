@@ -331,6 +331,7 @@ fun AutoDeleteDialog(
                 // Done button - applies selection
                 Button(
                     onClick = {
+                        if (isCustomMode && (customDays.toIntOrNull() ?: 0) !in 1..365) return@Button
                         val finalAge = if (isCustomMode) {
                             val days = customDays.toIntOrNull() ?: MIN_CUSTOM_DAYS
                             val clampedDays = days.coerceIn(MIN_CUSTOM_DAYS, MAX_CUSTOM_DAYS)

@@ -1,12 +1,13 @@
 package com.nan.driveautobackup.data.repository
 
 import android.content.Context
+import kotlinx.coroutines.sync.withLock
+import com.nan.driveautobackup.data.local.SyncDao
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.nan.driveautobackup.data.local.BackupFolderDao
 import com.nan.driveautobackup.data.local.FolderCacheDao
-import com.nan.driveautobackup.data.local.ResumeSessionDao
 import com.nan.driveautobackup.data.local.UploadLogDao
 import com.nan.driveautobackup.data.remote.DriveService
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,7 +17,7 @@ import javax.inject.Singleton
 
 interface AuthRepository {
     fun getSignedInAccount(): GoogleSignInAccount?
-    suspend fun signOut()
+    suspend fun signOut(): Boolean
 }
 
 @Singleton
@@ -27,7 +28,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val logDao: UploadLogDao,
     private val folderCacheDao: FolderCacheDao,
     private val settingsRepository: SettingsRepository,
-    private val resumeSessionDao: ResumeSessionDao,
+    private val sync: SyncDao,
+    private val control: com.nan.driveautobackup.worker.BackupControl,
     private val driveService: DriveService
 ) : AuthRepository {
 
@@ -35,23 +37,33 @@ class AuthRepositoryImpl @Inject constructor(
         return GoogleSignIn.getLastSignedInAccount(context)
     }
 
-    override suspend fun signOut() {
-        try {
-            // 0. Invalidate cached Drive client (prevent stale credentials)
-            driveService.invalidateClient()
-            
-            // 1. Clear all local data (FAST - Local DB/Disk)
-            folderDao.deleteAllFolders()
-            logDao.deleteAllLogs()
-            folderCacheDao.deleteAll()
-            resumeSessionDao.deleteAll()
-            settingsRepository.clearAllSettings()
-            
-            // 2. Google Sign Out (SLOW - Network)
-            // Reverting to safe await as requested by user.
-            googleSignInClient.signOut().await()
-        } catch (e: Exception) {
-            e.printStackTrace()
+    override suspend fun signOut(): Boolean {
+        control.signingOut = true
+        control.stop(true)
+        return try {
+            control.lock.withLock {
+                val resolver = context.contentResolver
+                resolver.persistedUriPermissions.forEach {
+                    val mask = (if (it.isReadPermission) 1 else 0) or (if (it.isWritePermission) 2 else 0)
+                    runCatching { resolver.releasePersistableUriPermission(it.uri, mask) }
+                }
+                folderDao.deleteAllFolders()
+                logDao.deleteAllLogs()
+                folderCacheDao.deleteAll()
+                sync.clearProofs()
+                sync.clearPending()
+                settingsRepository.clearAllSettings()
+                googleSignInClient.signOut().await()
+                control.clearOwner()
+                true
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            control.status.value = "Logout gagal. Silakan ulangi."
+            false
+        } finally {
+            control.signingOut = false
         }
     }
 }

@@ -26,10 +26,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.ensureActive
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val application: Application,
+    val control: com.nan.driveautobackup.worker.BackupControl,
+    private val sync: com.nan.driveautobackup.data.local.SyncDao,
     private val authRepository: AuthRepository,
     private val logDao: UploadLogDao,
     private val driveService: DriveService,
@@ -48,8 +52,7 @@ class DashboardViewModel @Inject constructor(
     val totalSizeBackedUp: StateFlow<Long> = logDao.getSuccessTotalSize()
         .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
 
-    val lastBackupSuccessTime: StateFlow<Long?> = logDao.getLogsByStatus(UploadStatus.SUCCESS)
-        .map { logs -> logs.maxByOrNull { it.timestamp }?.timestamp }
+    val lastBackupSuccessTime: StateFlow<Long?> = logDao.lastVerified()
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val backupWorkInfo: StateFlow<WorkInfo?> = workManager
@@ -143,7 +146,42 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun history(filter: String?, page: Int) = logDao.page(filter, 51, page * 50)
+
+    fun restore(log: com.nan.driveautobackup.data.local.UploadLog, uri: android.net.Uri) {
+        viewModelScope.launch {
+            val result = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    control.lock.withLock {
+                        val id = requireNotNull(log.driveFileId)
+                        val proof = requireNotNull(sync.byId(id))
+                        require(control.bind(requireNotNull(driveService.owner())) && !control.signingOut)
+                        val api = driveService.api()
+                        val file = requireNotNull(api.get(id))
+                        require(file.sha == proof.sha256 && file.size == proof.bytes)
+                        require(uri.toString() != proof.path)
+                        val job = coroutineContext
+                        val hash = requireNotNull(application.contentResolver.openOutputStream(uri,"w")).use { output ->
+                            api.download(id, output) {
+                                job.ensureActive()
+                                check(!control.signingOut)
+                            }
+                        }
+                        require(file.matches(hash))
+                    }
+                }
+                "Salinan selesai dan terverifikasi"
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { "Pemulihan gagal. Periksa koneksi dan hapus salinan yang tidak lengkap." }
+            android.widget.Toast.makeText(application, result, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun triggerBackup() {
+        if (control.signingOut) return
+        val paused = control.paused.value
+        control.resume()
+        control.status.value = "Backup dalam antrean"
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -152,19 +190,16 @@ class DashboardViewModel @Inject constructor(
             .setConstraints(constraints)
             .addTag("backup_job")
             .setBackoffCriteria(
-                androidx.work.BackoffPolicy.LINEAR,
+                androidx.work.BackoffPolicy.EXPONENTIAL,
                 15, java.util.concurrent.TimeUnit.SECONDS
             )
             .build()
 
         workManager.enqueueUniqueWork(
             "manual_backup",
-            ExistingWorkPolicy.KEEP,  // If already running/queued, ignore new request
+            if (paused) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,  // If already running/queued, ignore new request
             backupRequest
         )
     }
 
-    fun signOut() {
-        // Handled in AuthViewModel mostly, but good to have ref if needed
-    }
 }

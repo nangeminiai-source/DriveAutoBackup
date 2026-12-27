@@ -74,13 +74,20 @@ fun HistoryScreen(
     dashboardViewModel: DashboardViewModel,
     modifier: Modifier = Modifier
 ) {
-    val recentLogs by dashboardViewModel.recentLogs.collectAsState()
-    val autoDeleteAge by dashboardViewModel.autoDeleteAge.collectAsState()
-    val autoDeleteEnabledAt by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
-    val autoDeleteApplyPrevious by dashboardViewModel.autoDeleteApplyPrevious.collectAsState()
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
-    
-    // Track which date groups are expanded
+    var page by remember { mutableStateOf(0) }
+    val rows by remember(selectedFilter, page) {
+        dashboardViewModel.history(selectedFilter.takeUnless { it == HistoryFilter.ALL }?.name, page)
+    }.collectAsState(initial = emptyList())
+    val recentLogs = rows.take(50)
+    var selected by remember { mutableStateOf<UploadLog?>(null) }
+    val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val item = selected
+        if (uri != null && item != null) dashboardViewModel.restore(item, uri)
+        selected = null
+    }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
     // Cached counts
@@ -106,7 +113,7 @@ fun HistoryScreen(
     LaunchedEffect(groupedLogs) {
         groupedLogs.forEach { group ->
             if (!expandedGroups.containsKey(group.dateKey)) {
-                expandedGroups[group.dateKey] = group.dateKey == "today"
+                expandedGroups[group.dateKey] = group == groupedLogs.firstOrNull()
             }
         }
     }
@@ -250,7 +257,7 @@ fun HistoryScreen(
                         modifier = Modifier
                             .clip(FilterTabShape)
                             .background(if (isSelected) Foreground else Card)
-                            .clickable { selectedFilter = filter }
+                            .clickable { page = 0; selectedFilter = filter }
                             .padding(horizontal = dimens.cardPadding, vertical = dimens.itemSpacingSmall)
                     ) {
                         Text(
@@ -265,6 +272,15 @@ fun HistoryScreen(
             }
         }
 
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = page > 0, onClick = { page-- }) { Text("‹") }
+                Text(if (AppStrings.language == "en") "Page ${page + 1} · 50/page · 90 days"
+                    else "Halaman ${page + 1} · 50/halaman · 90 hari", color = Foreground, fontSize = dimens.captionSize)
+                TextButton(enabled = rows.size > 50, onClick = { page++ }) { Text("›") }
+            }
+        }
         // ============ GROUPED HISTORY ============
         groupedLogs.forEach { group ->
             item(key = "group_${group.dateKey}") {
@@ -275,9 +291,8 @@ fun HistoryScreen(
                     onToggle = {
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
                     },
-                    autoDeleteAge = autoDeleteAge,
-                    autoDeleteEnabledAt = autoDeleteEnabledAt,
-                    autoDeleteApplyPrevious = autoDeleteApplyPrevious
+                    retry = { dashboardViewModel.triggerBackup() },
+                    restore = { selected = it; saveCopy.launch(it.fileName) }
                 )
                 }
             }
@@ -330,9 +345,8 @@ fun ExpandableDateCard(
     group: DateGroup,
     isExpanded: Boolean,
     onToggle: () -> Unit,
-    autoDeleteAge: Long,
-    autoDeleteEnabledAt: Long = 0L,
-    autoDeleteApplyPrevious: Boolean = false
+    retry: () -> Unit,
+    restore: (UploadLog) -> Unit
 ) {
     val dimens = AppDimens.get()
     
@@ -427,7 +441,7 @@ fun ExpandableDateCard(
                     // Log items
                     group.logs.forEachIndexed { index, log ->
                         val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast, autoDeleteAge = autoDeleteAge, autoDeleteEnabledAt = autoDeleteEnabledAt, autoDeleteApplyPrevious = autoDeleteApplyPrevious)
+                        CompactLogRowInCard(log = log, showDivider = !isLast, retry = retry, restore = restore)
                     }
                 }
             }
@@ -437,54 +451,13 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Long, autoDeleteEnabledAt: Long = 0L, autoDeleteApplyPrevious: Boolean = false) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: () -> Unit, restore: (UploadLog) -> Unit) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
     val isFailed = log.status == UploadStatus.FAILED
     
     // DEBUG: Auto Delete countdown logic
-    val autoDeleteDebugText = remember(log, autoDeleteAge, autoDeleteEnabledAt, autoDeleteApplyPrevious) {
-        if (isSuccess && autoDeleteAge > 0 && log.driveFileId != null) {
-            // Check if file was uploaded BEFORE auto-delete was activated
-            // AND user did NOT check "apply to previous"
-            if (!autoDeleteApplyPrevious && autoDeleteEnabledAt > 0L && log.timestamp < autoDeleteEnabledAt) {
-                // File uploaded before activation — safe, won't be deleted
-                "Aman (sebelum auto-delete)"
-            } else {
-                val fileExists = try {
-                    val uri = android.net.Uri.parse(log.filePath)
-                    if (uri.scheme == "content") {
-                        androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.exists() == true
-                    } else {
-                        java.io.File(log.filePath).exists()
-                    }
-                } catch (e: Exception) { false }
-                if (fileExists) {
-                    // Calculate remaining time based on UPLOAD TIMESTAMP
-                    val age = System.currentTimeMillis() - log.timestamp
-                    val remaining = autoDeleteAge - age
-                    if (remaining > 0) {
-                        val hours = remaining / (1000 * 60 * 60)
-                        if (hours > 24) {
-                            val days = hours / 24
-                            "Hapus dalam ${days} hari"
-                        } else {
-                            "Hapus dalam ${hours} jam"
-                        }
-                    } else {
-                        "Akan segera dihapus"
-                    }
-                } else {
-                    null
-                }
-            }
-        } else {
-            null
-        }
-    }
-    
-    // Cached values
     val fileSizeText = remember(log.fileSize) { FormatUtils.formatSize(log.fileSize) }
     // Cached formatters
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -515,17 +488,9 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
                     )
                     
                     // Display Auto Delete Debug Info
-                    if (autoDeleteDebugText != null) {
-                        val isProtected = autoDeleteDebugText.startsWith("Aman")
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "•  $autoDeleteDebugText",
-                            fontSize = dimens.subtitleSize,
-                            color = if (isProtected) Primary else Destructive,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
+                if (isFailed) Text(log.errorMessage.orEmpty(), color = Destructive, fontSize = dimens.captionSize)
+
             }
             
             Spacer(modifier = Modifier.width(8.dp))
@@ -563,6 +528,9 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
             
             // Action icon: Drive link for success, Retry for failed
             if (isSuccess && log.driveFileId != null) {
+                IconButton(onClick = { restore(log) }) {
+                    Icon(painterResource(R.drawable.ic_download), "Simpan salinan", tint = Primary)
+                }
                 Icon(
                     painter = painterResource(id = R.drawable.ic_external_link),
                     contentDescription = "Buka di Drive",
@@ -572,7 +540,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
                         .clickable {
                             val driveUrl = "https://drive.google.com/file/d/${log.driveFileId}/view"
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(driveUrl))
-                            context.startActivity(intent)
+                            runCatching { context.startActivity(intent) }
                         }
                 )
             } else if (isFailed) {
@@ -582,7 +550,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
                     tint = Primary,
                     modifier = Modifier
                         .size(20.dp)
-                        .clickable { /* TODO: Retry upload */ }
+                        .clickable { retry() }
                 )
             } else {
                 // Placeholder to maintain alignment
@@ -602,22 +570,6 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, autoDeleteAge: Lon
 }
 
 // Keep old functions for backward compatibility (can be removed later)
-@Composable
-fun DateGroupHeader(
-    group: DateGroup,
-    isExpanded: Boolean,
-    onToggle: () -> Unit
-) {
-    // Redirect to new component with default 0L as we don't have access to ViewModel here easily in this legacy wrapper
-    // Ideally this wrapper shouldn't be used anymore
-    ExpandableDateCard(group = group, isExpanded = isExpanded, onToggle = onToggle, autoDeleteAge = 0L)
-}
-
-
-// CompactLogRow removed - now using CompactLogRowInCard inside ExpandableDateCard
-
-
-// Group logs by date
 private fun groupLogsByDate(logs: List<UploadLog>): List<DateGroup> {
     val today = Calendar.getInstance()
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }

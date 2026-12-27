@@ -32,7 +32,7 @@ class FolderRepositoryImpl @Inject constructor(
     }
 
     override suspend fun toggleFolder(folder: BackupFolder) {
-        folderDao.updateFolder(folder.copy(isEnabled = !folder.isEnabled))
+        folderDao.enable(folder.uriString, !folder.isEnabled)
     }
     
     override suspend fun updateFolderSettings(folder: BackupFolder) {

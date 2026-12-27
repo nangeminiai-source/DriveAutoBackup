@@ -65,8 +65,8 @@ fun DashboardContent(
     viewModel: DashboardViewModel,
     foldersViewModel: FoldersViewModel,
     authViewModel: AuthViewModel,
-    onNavigateToFolders: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onNavigateToFolders: () -> Unit = {}
 ) {
     val context = LocalContext.current
     
@@ -79,6 +79,8 @@ fun DashboardContent(
     val storageQuota by viewModel.storageQuota.collectAsState()
     val backupInterval by viewModel.backupInterval.collectAsState()
     val lastJobRunTime by viewModel.lastJobRunTime.collectAsState()
+    val paused by viewModel.control.paused.collectAsState()
+    val status by viewModel.control.status.collectAsState()
     val isBackupRunning by viewModel.isBackupRunning.collectAsState()
     
     // Battery optimization state - card shows until user actually disables optimization
@@ -190,7 +192,7 @@ fun DashboardContent(
                         BatteryOptimizationCard(
                             onClick = {
                                 BatteryOptimizationHelper.createRequestIgnoreBatteryOptimizationsIntent(context)?.let {
-                                    context.startActivity(it)
+                                    runCatching { context.startActivity(it) }
                                 }
                                 viewModel.checkBatteryOptimization()
                             }
@@ -302,7 +304,7 @@ fun DashboardContent(
         item(key = "backup_button") {
             Button(
                 onClick = { 
-                    if (!isBackupRunning) viewModel.triggerBackup() 
+                    if (isBackupRunning && !paused) viewModel.control.stop(true) else viewModel.triggerBackup()
                 },
                 modifier = Modifier
                     .padding(horizontal = dimens.screenPaddingHorizontal)
@@ -312,10 +314,10 @@ fun DashboardContent(
                     containerColor = if (isBackupRunning) buttonDisabledColor else Primary
                 ),
                 shape = CardShape,
-                enabled = !isBackupRunning
+                enabled = true
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isBackupRunning) {
+                    if (isBackupRunning && !paused) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(dimens.iconSize),
                             color = Color.White,
@@ -323,7 +325,7 @@ fun DashboardContent(
                         )
                         Spacer(modifier = Modifier.width(dimens.itemSpacingSmall))
                         Text(
-                            text = AppStrings.processingBackup,
+                            text = if (AppStrings.language == "en") "Pause" else "Jeda",
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = dimens.buttonTextSize
@@ -337,7 +339,7 @@ fun DashboardContent(
                         )
                         Spacer(modifier = Modifier.width(dimens.itemSpacingSmall))
                         Text(
-                            text = AppStrings.backupNow,
+                            text = if (!paused) AppStrings.backupNow else if (AppStrings.language == "en") "Resume" else "Lanjutkan",
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = dimens.buttonTextSize
@@ -346,6 +348,23 @@ fun DashboardContent(
                 }
             }
             Spacer(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).height(dimens.sectionSpacing))
+        }
+
+        item(key = "backup_controls") {
+            Column(Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
+                if (status.isNotEmpty() || paused) Text(
+                    if (paused) (if (AppStrings.language == "en") "Paused" else "Backup dijeda") else status,
+                    color = Foreground, fontSize = dimens.subtitleSize
+                )
+                Row {
+                    if (!isBackupRunning && !paused) TextButton(onClick = { viewModel.control.stop(true) }) {
+                        Text(if (AppStrings.language == "en") "Pause schedule" else "Jeda jadwal")
+                    }
+                    TextButton(onClick = { viewModel.control.stop(false) }) {
+                        Text(if (AppStrings.language == "en") "Stop this run" else "Hentikan sesi ini")
+                    }
+                }
+            }
         }
 
         // ============ BACKUP STATUS CARD ============
@@ -734,9 +753,9 @@ fun ActivityRowInCard(log: UploadLog) {
 }
 
 
-private val timeFormat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-private val fullDateFormat = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())
-private val dateOnlyFormat = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+private val timeFormat get() = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+private val fullDateFormat get() = java.text.SimpleDateFormat("dd MMM yyyy, HH:mm", java.util.Locale.getDefault())
+private val dateOnlyFormat get() = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
 
 private fun formatTimestamp(timestamp: Long): String {
     val now = System.currentTimeMillis()

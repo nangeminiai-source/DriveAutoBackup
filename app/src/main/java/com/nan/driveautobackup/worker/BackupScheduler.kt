@@ -36,8 +36,8 @@ class BackupScheduler @Inject constructor(
             .addTag("backup_job")
             // Shorter backoff for faster retry when network is restored
             .setBackoffCriteria(
-                BackoffPolicy.LINEAR,
-                15, TimeUnit.SECONDS  // 15s, 30s, 45s... instead of default exponential
+                BackoffPolicy.EXPONENTIAL,
+                30, TimeUnit.SECONDS
             )
             .build()
         

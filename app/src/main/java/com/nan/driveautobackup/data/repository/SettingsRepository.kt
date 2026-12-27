@@ -42,9 +42,9 @@ class SettingsRepository @Inject constructor(
         // Backup interval
         private val BACKUP_INTERVAL_KEY = longPreferencesKey("backup_interval_minutes")
         // Auto Delete
-        private val AUTO_DELETE_KEY = longPreferencesKey("auto_delete_age")
-        private val AUTO_DELETE_ENABLED_AT_KEY = longPreferencesKey("auto_delete_enabled_at")
-        private val AUTO_DELETE_APPLY_PREVIOUS_KEY = booleanPreferencesKey("auto_delete_apply_previous")
+        private val AUTO_DELETE_KEY = longPreferencesKey("v7_auto_delete_age")
+        private val AUTO_DELETE_ENABLED_AT_KEY = longPreferencesKey("v7_auto_delete_enabled_at")
+        private val AUTO_DELETE_APPLY_PREVIOUS_KEY = booleanPreferencesKey("v7_auto_delete_apply_previous")
         // Safety Check
         private val SAFETY_CHECK_KEY = booleanPreferencesKey("safety_check")
         // Last Job Run Time - tracks when BackupWorker last ran (for accurate next backup time)
@@ -307,6 +307,32 @@ class SettingsRepository @Inject constructor(
         prefs[AUTO_DELETE_APPLY_PREVIOUS_KEY] ?: false
     }
     
+    suspend fun retention(): com.nan.driveautobackup.worker.Retention {
+        val prefs = context.dataStore.data.first()
+        return com.nan.driveautobackup.worker.Retention(
+            prefs[AUTO_DELETE_KEY] ?: 0, prefs[AUTO_DELETE_ENABLED_AT_KEY] ?: 0,
+            prefs[AUTO_DELETE_APPLY_PREVIOUS_KEY] ?: false
+        )
+    }
+
+    suspend fun filters(images: Boolean, videos: Boolean, docs: Boolean, audio: Boolean, others: Boolean) {
+        context.dataStore.edit {
+            it[FILTER_IMAGES_KEY] = images
+            it[FILTER_VIDEOS_KEY] = videos
+            it[FILTER_DOCUMENTS_KEY] = docs
+            it[FILTER_AUDIO_KEY] = audio
+            it[FILTER_OTHERS_KEY] = others
+        }
+    }
+
+    suspend fun sizes(min: Long, max: Long) {
+        require(min >= 0 && (max == 0L || max > min))
+        context.dataStore.edit {
+            it[MIN_FILE_SIZE_KEY] = min
+            it[MAX_FILE_SIZE_KEY] = max
+        }
+    }
+
     suspend fun setAutoDelete(ageMillis: Long, applyToPrevious: Boolean = false) {
         context.dataStore.edit { prefs ->
             prefs[AUTO_DELETE_KEY] = ageMillis

@@ -49,6 +49,8 @@ fun FolderSettingsScreen(
     var autoDeleteAge by remember { mutableStateOf(folder.autoDeleteAge) }
     
     // Load global settings for display and defaults
+    var includeOlder by remember { mutableStateOf(folder.includeOlder == true) }
+    var deleteSince by remember { mutableStateOf(folder.deleteSince) }
     val globalFilterImages by settingsRepository.filterImagesFlow.collectAsState(initial = true)
     val globalFilterVideos by settingsRepository.filterVideosFlow.collectAsState(initial = true)
     val globalFilterDocuments by settingsRepository.filterDocumentsFlow.collectAsState(initial = true)
@@ -119,8 +121,10 @@ fun FolderSettingsScreen(
     if (showAutoDeleteDialog && !useGlobal) {
         AutoDeleteDialog(
             currentAge = effectiveAutoDelete,
-            currentApplyPrevious = false,
-            onAgeSelected = { age, _ ->
+            currentApplyPrevious = includeOlder,
+            onAgeSelected = { age, older ->
+                includeOlder = age > 0 && older
+                deleteSince = if (age > 0) deleteSince ?: System.currentTimeMillis() else null
                 autoDeleteAge = age
             },
             onDismiss = { showAutoDeleteDialog = false }
@@ -182,6 +186,8 @@ fun FolderSettingsScreen(
                             checked = useGlobal,
                             onCheckedChange = { 
                                 useGlobal = it
+                        includeOlder = false
+                        deleteSince = null
                                 if (it) {
                                     // Reset to null (will use global)
                                     filterImages = null
@@ -201,7 +207,7 @@ fun FolderSettingsScreen(
                                     filterOthers = globalFilterOthers
                                     minFileSize = globalMinFileSize
                                     maxFileSize = globalMaxFileSize
-                                    autoDeleteAge = globalAutoDelete
+                                    autoDeleteAge = 0L // Require an explicit opt-in for a new local policy.
                                 }
                             }
                         )
@@ -274,7 +280,10 @@ fun FolderSettingsScreen(
                         filterOthers = if (useGlobal) null else filterOthers,
                         minFileSize = if (useGlobal) null else minFileSize,
                         maxFileSize = if (useGlobal) null else maxFileSize,
-                        autoDeleteAge = if (useGlobal) null else autoDeleteAge
+                        autoDeleteAge = if (useGlobal) null else autoDeleteAge,
+                        includeOlder = if (useGlobal) null else includeOlder,
+                        deleteSince = if (useGlobal || (autoDeleteAge ?: 0L) <= 0L) null
+                            else deleteSince ?: System.currentTimeMillis()
                     )
                     onBack()  // Close first (smooth animation)
                     onSave(updated)  // Save in background
