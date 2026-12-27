@@ -21,10 +21,11 @@ const val CHUNK = 2 * 1024 * 1024
 fun ByteArray.hex() = joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
 fun identity(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).hex()
 
-suspend fun digest(input: InputStream, checkRun: suspend () -> Unit): Digest {
+suspend fun digest(input: InputStream, blocks: MutableList<ByteArray>? = null, checkRun: suspend () -> Unit): Digest {
     val sha = MessageDigest.getInstance("SHA-256")
     val md5 = MessageDigest.getInstance("MD5")
     val buffer = ByteArray(65536)
+    val block = blocks?.let { MessageDigest.getInstance("SHA-256") }
     var count = 0L
     var nextCheck = 0L
     while (true) {
@@ -32,13 +33,16 @@ suspend fun digest(input: InputStream, checkRun: suspend () -> Unit): Digest {
             checkRun()
             nextCheck = count + CHUNK
         }
-        val n = input.read(buffer)
+        val n = input.read(buffer, 0, minOf(buffer.size, CHUNK - (count % CHUNK).toInt()))
         if (n < 0) break
         if (n == 0) throw EOFException()
         sha.update(buffer, 0, n)
         md5.update(buffer, 0, n)
+        block?.update(buffer, 0, n)
         count += n
+        if (count % CHUNK == 0L && block != null) blocks?.add(block.digest())
     }
+    if (count % CHUNK != 0L && block != null) blocks?.add(block.digest())
     return Digest(count, sha.digest().hex(), md5.digest().hex())
 }
 

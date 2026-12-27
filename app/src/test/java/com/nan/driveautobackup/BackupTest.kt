@@ -143,6 +143,26 @@ class BackupTest {
         assertEquals(0L,nextOffset(null,10))
     }
 
+    @Test fun fileReplacedBeforeSend() = testApi { s, api ->
+        val hashes = mutableListOf<ByteArray>()
+        digest("abc".byteInputStream(), hashes) {}
+        val failure = runCatching {
+            api.transfer(s.url("/t").toString(), 3, false, { "xyz".byteInputStream() }, hashes) {}
+        }.exceptionOrNull()
+        assertTrue(failure is UnsafeTarget)
+        assertEquals(0, s.requestCount)
+    }
+
+    @Test fun verifyUnalignedResume() = testApi { s, api ->
+        val hashes = mutableListOf<ByteArray>()
+        digest("abcdefghij".byteInputStream(), hashes) {}
+        s.enqueue(ack(3))
+        s.enqueue(done())
+        api.transfer(s.url("/t").toString(),10,true,{"abcdefghij".byteInputStream()},hashes) {}
+        s.takeRequest()
+        assertEquals("efghij",s.takeRequest().body.readUtf8())
+    }
+
     @Test fun earlyEof() = testApi { s, api ->
         val error = runCatching { api.transfer(s.url("/t").toString(),10,false,{"a".byteInputStream()}) {} }.exceptionOrNull()
         assertTrue(error is EOFException)

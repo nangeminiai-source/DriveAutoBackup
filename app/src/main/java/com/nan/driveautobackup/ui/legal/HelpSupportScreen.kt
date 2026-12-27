@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.legal
 
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -181,7 +183,7 @@ fun HelpSupportScreen(
                         Button(
                             onClick = {
                                 val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                    data = Uri.parse("mailto:nan@driveautobackup.app")
+                                    data = ("mailto:nan@driveautobackup.app").toUri()
                                     putExtra(Intent.EXTRA_SUBJECT, "DriveAutoBackup - Help")
                                 }
                                 context.startActivity(intent)

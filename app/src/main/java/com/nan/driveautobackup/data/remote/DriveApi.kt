@@ -148,7 +148,7 @@ class DriveApi(
 
     suspend fun transfer(
         session: String, total: Long, resume: Boolean, open: () -> InputStream,
-        checkpoint: suspend (Long) -> Unit
+        expected: List<ByteArray>? = null, checkpoint: suspend (Long) -> Unit
     ): Remote {
         var offset = 0L
         var probe = resume
@@ -157,17 +157,29 @@ class DriveApi(
         try {
             while (true) {
                 checkpoint(offset)
-                val n = if (probe) 0 else minOf(total - offset, buffer.size.toLong()).toInt()
-                if (n > 0) {
+                // Re-read the containing block after an unaligned partial acknowledgement.
+                // Verify every byte against the original preflight before submitting it.
+                val start = if (expected == null) offset else offset - (offset % CHUNK)
+                val skip = if (probe) 0 else (offset - start).toInt()
+                val length = if (probe) 0 else minOf(total - start, buffer.size.toLong()).toInt()
+                val n = length - skip
+                if (length > 0) {
                     val input = stream ?: open().also {
                         stream = it
-                        it.seekForward(offset) { checkpoint(offset) }
+                        it.seekForward(start) { checkpoint(offset) }
                     }
-                    DataInputStream(input).readFully(buffer, 0, n)
+                    DataInputStream(input).readFully(buffer, 0, length)
+                    if (expected != null) {
+                        val sum = java.security.MessageDigest.getInstance("SHA-256")
+                        sum.update(buffer, 0, length)
+                        if (!sum.digest().contentEquals(expected.getOrNull((start / CHUNK).toInt())))
+                            throw UnsafeTarget("Isi berubah saat upload, transfer dihentikan")
+                    }
+                    checkpoint(offset)
                 }
                 val range = if (probe) "bytes */$total" else "bytes $offset-${offset+n-1}/$total"
                 val request = Request.Builder().url(session)
-                    .put(buffer.toRequestBody(binary, 0, n))
+                    .put(buffer.toRequestBody(binary, skip, n))
                 if (probe || total > 0) request.header("Content-Range", range)
                 call(request.build()).use { response ->
                     when (response.code) {

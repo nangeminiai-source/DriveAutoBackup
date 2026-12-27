@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.components
 
+import androidx.core.net.toUri
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -202,7 +204,7 @@ fun AboutAppDialog(onDismiss: () -> Unit) {
 fun RateAppDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        val uri = android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + context.packageName)
+        val uri = ("https://play.google.com/store/apps/details?id=" + context.packageName).toUri()
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
             .onFailure { Toast.makeText(context, "Google Play tidak tersedia", Toast.LENGTH_SHORT).show() }
         onDismiss()

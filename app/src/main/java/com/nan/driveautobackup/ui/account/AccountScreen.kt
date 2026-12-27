@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.account
 
+import androidx.core.net.toUri
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
@@ -142,7 +144,7 @@ fun AccountScreen(
         val successCount = recentLogs.count { it.status == com.nan.driveautobackup.data.local.UploadStatus.SUCCESS }
         val totalCount = recentLogs.size
         if (totalCount > 0) {
-            String.format("%.1f%%", (successCount.toFloat() / totalCount) * 100)
+            String.format(java.util.Locale.getDefault(), "%.1f%%", (successCount.toFloat() / totalCount) * 100)
         } else "0%"
     }
     
@@ -371,7 +373,7 @@ private fun AccountMainContent(
                                 // Open Google Drive storage management in browser
                                 val intent = android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://drive.google.com/settings/storage")
+                                    ("https://drive.google.com/settings/storage").toUri()
                                 )
                                 context.startActivity(intent)
                             },

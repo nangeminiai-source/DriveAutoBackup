@@ -1,6 +1,7 @@
 package com.nan.driveautobackup.data.repository
 
 import android.content.Context
+import android.content.Intent
 import kotlinx.coroutines.sync.withLock
 import com.nan.driveautobackup.data.local.SyncDao
 import com.google.android.gms.auth.api.signin.GoogleSignIn
@@ -44,7 +45,8 @@ class AuthRepositoryImpl @Inject constructor(
             control.lock.withLock {
                 val resolver = context.contentResolver
                 resolver.persistedUriPermissions.forEach {
-                    val mask = (if (it.isReadPermission) 1 else 0) or (if (it.isWritePermission) 2 else 0)
+                    val mask = (if (it.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                        (if (it.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
                     runCatching { resolver.releasePersistableUriPermission(it.uri, mask) }
                 }
                 folderDao.deleteAllFolders()

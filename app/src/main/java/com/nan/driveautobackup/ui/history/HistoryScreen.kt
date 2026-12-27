@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.history
 
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -75,10 +77,10 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
-    var page by remember { mutableStateOf(0) }
-    val rows by remember(selectedFilter, page) {
+    var page by remember { mutableIntStateOf(0) }
+    val rows by key(selectedFilter, page) { remember(selectedFilter, page) {
         dashboardViewModel.history(selectedFilter.takeUnless { it == HistoryFilter.ALL }?.name, page)
-    }.collectAsState(initial = emptyList())
+    }.collectAsState(initial = emptyList()) }
     val recentLogs = rows.take(50)
     var selected by remember { mutableStateOf<UploadLog?>(null) }
     val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -127,6 +129,7 @@ fun HistoryScreen(
     val isDarkTheme = LocalAppColors.current == DarkAppColors
     val backgroundColor = Background
     val lazyListState = rememberLazyListState()
+    LaunchedEffect(page, selectedFilter) { lazyListState.scrollToItem(0) }
     
     // Box wrapper for StatusBarScrollEffect overlay
     Box(modifier = modifier.fillMaxSize()) {
@@ -291,7 +294,7 @@ fun HistoryScreen(
                     onToggle = {
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
                     },
-                    retry = { dashboardViewModel.triggerBackup() },
+                    retry = { dashboardViewModel.triggerBackup(it) },
                     restore = { selected = it; saveCopy.launch(it.fileName) }
                 )
                 }
@@ -345,7 +348,7 @@ fun ExpandableDateCard(
     group: DateGroup,
     isExpanded: Boolean,
     onToggle: () -> Unit,
-    retry: () -> Unit,
+    retry: (UploadLog) -> Unit,
     restore: (UploadLog) -> Unit
 ) {
     val dimens = AppDimens.get()
@@ -451,7 +454,7 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: () -> Unit, restore: (UploadLog) -> Unit) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: (UploadLog) -> Unit, restore: (UploadLog) -> Unit) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
@@ -487,7 +490,6 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: () -> Unit,
                         color = MutedForeground
                     )
                     
-                    // Display Auto Delete Debug Info
                 }
                 if (isFailed) Text(log.errorMessage.orEmpty(), color = Destructive, fontSize = dimens.captionSize)
 
@@ -539,7 +541,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: () -> Unit,
                         .size(20.dp)
                         .clickable {
                             val driveUrl = "https://drive.google.com/file/d/${log.driveFileId}/view"
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(driveUrl))
+                            val intent = Intent(Intent.ACTION_VIEW, (driveUrl).toUri())
                             runCatching { context.startActivity(intent) }
                         }
                 )
@@ -550,7 +552,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: () -> Unit,
                     tint = Primary,
                     modifier = Modifier
                         .size(20.dp)
-                        .clickable { retry() }
+                        .clickable { retry(log) }
                 )
             } else {
                 // Placeholder to maintain alignment

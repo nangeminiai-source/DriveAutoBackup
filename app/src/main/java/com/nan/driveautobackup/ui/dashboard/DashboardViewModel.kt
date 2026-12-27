@@ -67,6 +67,11 @@ class DashboardViewModel @Inject constructor(
         .map { it?.state == WorkInfo.State.RUNNING }
         .stateIn(viewModelScope, SharingStarted.Lazily, false)
         
+    val nextRun = workManager.getWorkInfosForUniqueWorkFlow(com.nan.driveautobackup.worker.BackupScheduler.UNIQUE_WORK_NAME)
+        .map { infos -> infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
+            ?.nextScheduleTimeMillis?.takeIf { it > 0 && it < Long.MAX_VALUE } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val backupInterval: StateFlow<Long> = settingsRepository.backupIntervalFlow
         .stateIn(viewModelScope, SharingStarted.Lazily, 360L) // Default 6 hours
     
@@ -177,8 +182,12 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun triggerBackup() {
+    fun triggerBackup(only: UploadLog? = null) {
         if (control.signingOut) return
+        if (only != null && (control.paused.value || isBackupRunning.value)) {
+            android.widget.Toast.makeText(application, "Lanjutkan atau tunggu backup saat ini selesai", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val paused = control.paused.value
         control.resume()
         control.status.value = "Backup dalam antrean"
@@ -186,7 +195,14 @@ class DashboardViewModel @Inject constructor(
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
+        val data = androidx.work.Data.Builder()
+        if (only != null) {
+            data.putString("retryPath", only.filePath)
+            data.putString("retrySource", only.sourceUri)
+            android.widget.Toast.makeText(application, "Mengantrekan pemeriksaan ulang", android.widget.Toast.LENGTH_SHORT).show()
+        }
         val backupRequest = OneTimeWorkRequestBuilder<BackupWorker>()
+            .setInputData(data.build())
             .setConstraints(constraints)
             .addTag("backup_job")
             .setBackoffCriteria(
@@ -197,7 +213,7 @@ class DashboardViewModel @Inject constructor(
 
         workManager.enqueueUniqueWork(
             "manual_backup",
-            if (paused) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,  // If already running/queued, ignore new request
+            if (paused) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             backupRequest
         )
     }

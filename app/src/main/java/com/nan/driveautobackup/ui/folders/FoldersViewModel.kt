@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.folders
 
+import androidx.core.net.toUri
+
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +56,7 @@ class FoldersViewModel @Inject constructor(
                     val previous = dao.find(uri.toString())
                     val all = dao.getAllFolders().first()
                     if (all.any { entry ->
-                        val other = Uri.parse(entry.uriString)
+                        val other = (entry.uriString).toUri()
                         other != uri && other.authority == uri.authority &&
                             pathsOverlap(id, DocumentsContract.getTreeDocumentId(other))
                     }) {
@@ -85,11 +87,12 @@ class FoldersViewModel @Inject constructor(
             changes.withLock {
                 scans.remove(folder.uriString)?.cancel()
                 folderRepository.deleteFolder(folder)
-                val uri = Uri.parse(folder.uriString)
+                val uri = (folder.uriString).toUri()
                 val flags = contentResolver.persistedUriPermissions.find { it.uri == uri }
                 if (flags != null) runCatching {
                     contentResolver.releasePersistableUriPermission(uri,
-                        (if (flags.isReadPermission) 1 else 0) or (if (flags.isWritePermission) 2 else 0))
+                        (if (flags.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                            (if (flags.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0))
                 }.onFailure { warn("Periksa izin penyimpanan di Android") }
                 refreshPermissions(contentResolver)
             }
@@ -117,7 +120,7 @@ class FoldersViewModel @Inject constructor(
             try {
                 withContext(Dispatchers.IO) {
                     val filter = folder.filters(settingsRepository.getAllBackupSettings())
-                    val tree = LocalTree(context.contentResolver, Uri.parse(path))
+                    val tree = LocalTree(context.contentResolver, (path).toUri())
                     val stack = ArrayDeque<String>()
                     val seen = HashSet<String>()
                     stack.add(tree.root)

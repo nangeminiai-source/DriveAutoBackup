@@ -77,7 +77,7 @@ fun DashboardContent(
     val totalSize by viewModel.totalSizeBackedUp.collectAsState()
     val lastBackupTime by viewModel.lastBackupSuccessTime.collectAsState()
     val storageQuota by viewModel.storageQuota.collectAsState()
-    val backupInterval by viewModel.backupInterval.collectAsState()
+    val nextRun by viewModel.nextRun.collectAsState()
     val lastJobRunTime by viewModel.lastJobRunTime.collectAsState()
     val paused by viewModel.control.paused.collectAsState()
     val status by viewModel.control.status.collectAsState()
@@ -373,7 +373,7 @@ fun DashboardContent(
                 DashboardBackupStatusCard(
                     lastBackupTime = lastBackupTime!!,
                     lastJobRunTime = lastJobRunTime,
-                    backupInterval = backupInterval,
+                    nextRun = if (paused) null else nextRun,
                     dimens = dimens
                 )
             }
@@ -520,21 +520,9 @@ private fun DashboardStatsRow(
 private fun DashboardBackupStatusCard(
     lastBackupTime: Long,
     lastJobRunTime: Long,
-    backupInterval: Long,
+    nextRun: Long?,
     dimens: Dimensions
 ) {
-    val nextBackupTime = remember(lastJobRunTime, lastBackupTime, backupInterval) {
-        val now = System.currentTimeMillis()
-        val intervalMs = backupInterval * 60 * 1000
-        val baseTime = if (lastJobRunTime > 0) lastJobRunTime else lastBackupTime
-        val expectedNext = baseTime + intervalMs
-        if (expectedNext > now) expectedNext
-        else {
-            val timeSinceBase = now - baseTime
-            val cyclesMissed = timeSinceBase / intervalMs
-            baseTime + ((cyclesMissed + 1) * intervalMs)
-        }
-    }
     val lastBackupFormatted = remember(lastBackupTime) { formatTimestamp(lastBackupTime) }
     
     Card(
@@ -582,7 +570,7 @@ private fun DashboardBackupStatusCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painter = painterResource(id = R.drawable.ic_history), contentDescription = null, tint = MutedForeground, modifier = Modifier.size(dimens.iconSizeSmall))
                     Spacer(modifier = Modifier.width(4.dp))
-                    val nextBackupFormatted = remember(nextBackupTime) { formatNextBackup(nextBackupTime) }
+                    val nextBackupFormatted = nextRun?.let { formatNextBackup(it) } ?: "—"
                     Text(text = "${AppStrings.nextBackup}: $nextBackupFormatted", fontSize = dimens.captionSize, lineHeight = dimens.subtitleLineHeight, color = MutedForeground)
                 }
             }

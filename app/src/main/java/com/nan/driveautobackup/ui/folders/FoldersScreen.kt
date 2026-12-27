@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.ui.folders
 
+import androidx.core.net.toUri
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -414,7 +416,7 @@ fun FolderCard(
         folder.name.substringAfterLast("/").substringAfterLast(":").ifEmpty { folder.name } 
     }
     val pathDisplay = remember(folder.uriString) {
-        val rawPath = android.net.Uri.parse(folder.uriString).lastPathSegment ?: ""
+        val rawPath = (folder.uriString).toUri().lastPathSegment ?: ""
         when {
             // home: alone = Documents root
             rawPath == "home:" -> "Documents"
@@ -565,7 +567,7 @@ fun FolderCard(
             val isGlobal = folder.useGlobalSettings
             val summaryColor = if (isGlobal) MutedForeground else Primary
             val summaryWeight = if (isGlobal) FontWeight.Normal else FontWeight.Medium
-            val iconSize = 14.dp
+
             
             if (isGlobal) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,9 +609,9 @@ fun FolderCard(
                     val min = folder.minFileSize ?: 0L
                     val max = folder.maxFileSize ?: 0L
                     when {
-                        min > 0 && max > 0 -> "${FormatUtils.formatSize(min)}-${FormatUtils.formatSize(max)}"
-                        min > 0 -> ">${FormatUtils.formatSize(min)}"
-                        max > 0 -> "<${FormatUtils.formatSize(max)}"
+                        min > 0 && max > 0 -> "${min / 1000000}–${max / 1000000} MB"
+                        min > 0 -> "≥${min / 1000000} MB"
+                        max > 0 -> "≤${max / 1000000} MB"
                         else -> AppStrings.allSizes
                     }
                 }

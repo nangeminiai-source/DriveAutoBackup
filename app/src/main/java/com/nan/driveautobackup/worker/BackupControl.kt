@@ -1,6 +1,7 @@
 package com.nan.driveautobackup.worker
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.work.WorkManager
 import com.nan.driveautobackup.data.remote.DriveService
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,13 +26,16 @@ class BackupControl @Inject constructor(
     @Synchronized fun bind(owner: String): Boolean {
         val saved = prefs.getString("owner", null)
         if (saved != null) return owner == saved
-        return prefs.edit().putString("owner", owner).commit()
+        // Synchronous persistence must succeed before reading a source for this account.
+        val editor = prefs.edit()
+        editor.putString("owner", owner)
+        return editor.commit()
     }
 
     fun stop(pause: Boolean) {
         generation.incrementAndGet()
         paused.value = pause
-        prefs.edit().putBoolean("paused", pause).apply()
+        prefs.edit { putBoolean("paused", pause) }
         WorkManager.getInstance(app).cancelUniqueWork("manual_backup")
         drive.invalidateClient()
         status.value = if (pause) "Backup dijeda" else "Dihentikan. Jadwal otomatis tetap aktif."
@@ -39,12 +43,12 @@ class BackupControl @Inject constructor(
 
     fun resume() {
         paused.value = false
-        prefs.edit().putBoolean("paused", false).apply()
+        prefs.edit { putBoolean("paused", false) }
         status.value = ""
     }
 
     fun clearOwner() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
         paused.value = false
         status.value = ""
     }

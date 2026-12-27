@@ -1,6 +1,7 @@
 package com.nan.driveautobackup
 
 import android.os.Bundle
+import androidx.core.content.edit
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             val prefs = getSharedPreferences("permission_prompt", MODE_PRIVATE)
             if (!prefs.getBoolean("notifications", false)) {
-                prefs.edit().putBoolean("notifications", true).apply()
+                prefs.edit { putBoolean("notifications", true) }
                 requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }

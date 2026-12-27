@@ -1,5 +1,7 @@
 package com.nan.driveautobackup.worker
 
+import androidx.core.net.toUri
+
 import android.app.*
 import android.content.Context
 import android.content.Intent
@@ -49,6 +51,9 @@ class BackupWorker @AssistedInject constructor(
     private lateinit var owner: String
     private lateinit var global: SettingsRepository.BackupSettings
     private lateinit var active: BackupFolder
+    private val retrySource = inputData.getString("retrySource")
+    private val retryPath = inputData.getString("retryPath")
+    private var foundRetry = false
     private var generation = 0L
     private var success = 0
     private var failed = 0
@@ -58,6 +63,7 @@ class BackupWorker @AssistedInject constructor(
     private var retryNeeded = false
     private var message = ""
     private var lastProgress = 0L
+    private class Aborted(val error: Exception) : Exception(error)
     private class Stopped : Exception()
     private class Wait(val why: String) : Exception()
 
@@ -92,13 +98,15 @@ class BackupWorker @AssistedInject constructor(
             val routes = buildSourceFolderRoutes(sources)
             val siblings = api.list(root.id).toMutableList()
             for (folder in enabled) {
+                if (retrySource != null && retrySource != folder.uriString) continue
+                if (retryPath == folder.uriString) foundRetry = true
                 active = folder
                 val route = routes.getValue(folder.uriString)
                 attempt(folder.uriString, route.logFolderName) {
                     guard(folder)
-                    val local = LocalTree(resolver, Uri.parse(folder.uriString))
+                    val local = LocalTree(resolver, (folder.uriString).toUri())
                     if (enabled.any { other ->
-                        val uri = Uri.parse(other.uriString)
+                        val uri = (other.uriString).toUri()
                         other.uriString != folder.uriString && uri.authority == local.tree.authority &&
                             pathsOverlap(local.root, DocumentsContract.getTreeDocumentId(uri))
                     }) throw UnsafeTarget("Folder tumpang tindih. Aktifkan satu sumber saja.")
@@ -109,11 +117,16 @@ class BackupWorker @AssistedInject constructor(
                 }
             }
             logs.trim()
+            if (retryPath != null && !foundRetry && failed == 0) throw UnsafeTarget("File tidak ditemukan atau dikecualikan oleh pengaturan")
             guard()
             control.status.value = "Terverifikasi $success · Tetap $skipped · Gagal $failed · Dihapus $deleted" +
                 if (message.isEmpty()) "" else "\n$message"
-            if (notifyUser && (success + failed + deleted > 0)) showCompletionNotification(failed)
-            if (retryNeeded) retry() else Result.success()
+            if (notifyUser && settings.getNotifications() && (success + failed + deleted > 0)) showCompletionNotification(failed)
+            when {
+                retryNeeded -> retry()
+                failed > 0 -> Result.failure()
+                else -> Result.success()
+            }
         } catch (_: Stopped) {
             Result.success()
         } catch (e: CancellationException) {
@@ -121,9 +134,10 @@ class BackupWorker @AssistedInject constructor(
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
             if (generation != control.generation.get()) return@withContext Result.success()
-            control.status.value = describe(e)
-            if (notifyUser) showPausedNotification()
-            if (e is Wait || temporary(e)) retry() else Result.failure()
+            val cause = (e as? Aborted)?.error ?: e
+            control.status.value = describe(cause)
+            if (notifyUser && settings.getNotifications()) showPausedNotification()
+            if (cause is Wait || temporary(cause)) retry() else Result.failure()
         } finally {
             control.lock.unlock()
         }
@@ -148,7 +162,7 @@ class BackupWorker @AssistedInject constructor(
         try {
             work()
         } catch (e: Exception) {
-            if (e is CancellationException || e is Stopped || e is Wait) throw e
+            if (e is CancellationException || e is Stopped || e is Wait || e is Aborted) throw e
             guard()
             message = describe(e)
             failed++
@@ -156,8 +170,8 @@ class BackupWorker @AssistedInject constructor(
                 fileSize = bytes.coerceAtLeast(0), sourceUri = active.uriString,
                 status = UploadStatus.FAILED, errorMessage = message))
             if (temporary(e)) retryNeeded = true
-            if (e is DriveError && (e.transient || e.code in listOf(401,403))) throw e
-            if (e is IOException && e !is FileNotFoundException && e !is EOFException) throw e
+            if (e is DriveError && (e.transient || e.code in listOf(401,403))) throw Aborted(e)
+            if (e is IOException && e !is FileNotFoundException && e !is EOFException) throw Aborted(e)
         }
     }
 
@@ -198,7 +212,9 @@ class BackupWorker @AssistedInject constructor(
                 val byName = api.list(parent.id).groupBy { it.name }
                 val counts = entries.groupingBy { it.name }.eachCount()
                 for (entry in entries) {
+                    if (!entry.directory && retryPath != null && retryPath != active.uriString && retryPath != entry.path) continue
                     if (!entry.directory && entry.bytes >= 0 && !filters.allows(entry.name, entry.bytes)) continue
+                    if (retryPath == entry.path) foundRetry = true
                     attempt(entry.path, entry.name, entry.bytes) {
                         guard(active)
                         if (counts[entry.name] != 1) throw UnsafeTarget("Nama sumber ganda")
@@ -220,8 +236,8 @@ class BackupWorker @AssistedInject constructor(
 
     private fun open(file: LocalEntry) = resolver.openInputStream(file.uri) ?: throw FileNotFoundException()
 
-    private suspend fun checksum(file: LocalEntry): Digest {
-        val hash = open(file).use { digest(it) { guard(active) } }
+    private suspend fun checksum(file: LocalEntry, blocks: MutableList<ByteArray>? = null): Digest {
+        val hash = open(file).use { digest(it, blocks) { guard(active) } }
         if (hash.bytes != file.bytes) throw UnsafeTarget("File berubah ketika dibaca")
         return hash
     }
@@ -229,7 +245,8 @@ class BackupWorker @AssistedInject constructor(
     private suspend fun backup(file: LocalEntry, parent: String, listed: Remote?, label: String) {
         val old = sync.proof(file.path)
         val pending = sync.pending(file.path)
-        val hash = checksum(file)
+        val blocks = mutableListOf<ByteArray>()
+        val hash = checksum(file, blocks)
         val existing = listed ?: (pending?.target ?: old?.driveId)?.let { api.get(it) }
             ?.takeIf { it.parent == parent && it.name == file.name }
         val sameTarget = old != null && old.source == active.uriString && old.parent == parent &&
@@ -239,15 +256,15 @@ class BackupWorker @AssistedInject constructor(
         val verified = when (action) {
             Action.CONFLICT -> throw UnsafeTarget("Konflik isi dengan Drive. Ubah nama untuk menyimpan keduanya.")
             Action.UNCHANGED -> {
-                if (sameTarget && old!!.sha256 == hash.sha && old.deletedAt == null) {
-                    sync.done(file.path)
+                if (sameTarget && old!!.sha256 == hash.sha && old.deletedAt == null && old.verifiedAt >= active.createdAt) {
+                    if (pending != null) sync.done(file.path)
                     skipped++
-                    checkDelete(file, old, hash)
+                    if (retryPath == null) checkDelete(file, old, hash)
                     return
                 }
                 existing!!
             }
-            else -> transfer(file, parent, existing, hash)
+            else -> transfer(file, parent, existing, hash, blocks)
         }
         guard(active)
         if (verified.parent != parent || verified.name != file.name || !verified.matches(hash))
@@ -263,7 +280,7 @@ class BackupWorker @AssistedInject constructor(
         success++
     }
 
-    private suspend fun transfer(file: LocalEntry, parent: String, remote: Remote?, hash: Digest): Remote {
+    private suspend fun transfer(file: LocalEntry, parent: String, remote: Remote?, hash: Digest, blocks: List<ByteArray>): Remote {
         val current = remote?.let {
             val latest = api.get(it.id)
             if (latest == null || latest.version != it.version || latest.parent != parent ||
@@ -285,10 +302,10 @@ class BackupWorker @AssistedInject constructor(
                     sync.save(ticket)
                 }
             try {
-                val result = api.transfer(session, file.bytes, resume, { open(file) }) { position ->
+                val result = api.transfer(session, file.bytes, resume, { open(file) }, blocks) { position ->
                     guard(active)
                     val now = SystemClock.elapsedRealtime()
-                    if (now - lastProgress >= 750 || position == 0L) {
+                    if (now - lastProgress >= 750 || lastProgress == 0L) {
                         val percent = if (file.bytes == 0L) 0 else (100.0 * position / file.bytes).toInt()
                         val text = when {
                             resume -> AppStrings.notifResuming(file.name, "$percent%", "100%")
@@ -322,14 +339,16 @@ class BackupWorker @AssistedInject constructor(
         val policy = this.policy()
         if (!policy.due(proof.verifiedAt, System.currentTimeMillis())) return
         // Only delete a previously verified, unchanged file, never on its first scan.
-        if (proof.deletedAt != null || proof.sha256 != hash.sha || proof.bytes != file.bytes ||
+        if (proof.verifiedAt < active.createdAt || proof.deletedAt != null || proof.sha256 != hash.sha || proof.bytes != file.bytes ||
             file.modified <= 0 || file.modified > proof.verifiedAt) return
         if (resolver.persistedUriPermissions.none { it.isWritePermission && it.uri.toString() == active.uriString })
             throw UnsafeTarget("Tidak ada izin hapus lokal")
+        if (file.uri.authority != "com.android.externalstorage.documents")
+            throw UnsafeTarget("Hapus otomatis hanya untuk penyimpanan lokal Android")
+        if (checksum(file) != hash) throw UnsafeTarget("Isi lokal berubah")
         val latest = api.get(proof.driveId)
         if (latest == null || !latest.matches(hash) || latest.parent != proof.parent || latest.name != file.name)
             throw UnsafeTarget("Verifikasi ulang Drive gagal, file lokal dipertahankan")
-        if (checksum(file) != hash) throw UnsafeTarget("Isi lokal berubah")
         guard(active)
         if (policy != this.policy() || sync.proof(file.path) != proof) return
         val doc = DocumentFile.fromSingleUri(applicationContext, file.uri) ?: throw FileNotFoundException()
@@ -383,7 +402,7 @@ class BackupWorker @AssistedInject constructor(
 
     private fun buildSourceFolderRoutes(folders: List<BackupFolder>): Map<String, SourceFolderRoute> {
         val contexts = folders.map { buildSourceFolderContext(it) }
-        val contextsByUri = contexts.associateBy { it.folder.uriString }
+
         val routes = mutableMapOf<String, SourceFolderRoute>()
 
         contexts.groupBy { it.leafName }.forEach { (_, group) ->
@@ -405,11 +424,20 @@ class BackupWorker @AssistedInject constructor(
             }
         }
 
-        return ensureUniqueRemoteFolderNames(routes, contextsByUri)
+        val used = hashSetOf<String>()
+        for ((key, route) in routes.toSortedMap()) {
+            var candidate = route.remoteFolderName
+            var index = 0
+            while (!used.add(candidate)) {
+                candidate = "${route.remoteFolderName} [${identity(key).take(12)}-${++index}]"
+            }
+            routes[key] = route.copy(remoteFolderName = candidate)
+        }
+        return routes
     }
 
     private fun buildSourceFolderContext(folder: BackupFolder): SourceFolderContext {
-        val rawPath = Uri.parse(folder.uriString).lastPathSegment.orEmpty()
+        val rawPath = (folder.uriString).toUri().lastPathSegment.orEmpty()
         val readablePath = when {
             rawPath == "home:" -> "Documents"
             rawPath.startsWith("home:") -> "Documents/${rawPath.removePrefix("home:")}"
@@ -487,36 +515,6 @@ class BackupWorker @AssistedInject constructor(
         return digest.joinToString("") { "%02x".format(it) }.take(6)
     }
 
-    private fun ensureUniqueRemoteFolderNames(
-        routes: Map<String, SourceFolderRoute>,
-        contextsByUri: Map<String, SourceFolderContext>
-    ): Map<String, SourceFolderRoute> {
-        val resolvedRoutes = routes.toMutableMap()
-        var hasDuplicates: Boolean
-
-        do {
-            hasDuplicates = false
-
-            resolvedRoutes.entries
-                .groupBy { it.value.remoteFolderName }
-                .values
-                .filter { it.size > 1 }
-                .forEach { duplicates ->
-                    hasDuplicates = true
-
-                    duplicates.forEach { entry ->
-                        val context = contextsByUri[entry.key]
-                        val stableName = context?.let {
-                            "${entry.value.remoteFolderName} [${buildStableFolderSuffix(it.folder.uriString)}]"
-                        } ?: "${entry.value.remoteFolderName} [${buildStableFolderSuffix(entry.key)}]"
-
-                        resolvedRoutes[entry.key] = entry.value.copy(remoteFolderName = stableName)
-                    }
-                }
-        } while (hasDuplicates)
-
-        return resolvedRoutes
-    }
     private fun createForegroundInfo(progress: String, current: Int = 0, total: Int = 0): ForegroundInfo {
         val id = "backup_channel"
         val title = AppStrings.notifProgressTitle
@@ -564,7 +562,6 @@ class BackupWorker @AssistedInject constructor(
         }
     }
 
-    // Count files recursively for progress tracking (with filters for accuracy)
     private fun isNetworkAvailable(): Boolean {
         val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
 
@@ -581,7 +578,6 @@ class BackupWorker @AssistedInject constructor(
         }
     }
 
-    // Secondary strict network check for "blinks" by pinging Google directly
     private fun isConnectedToWiFi(): Boolean {
         val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
 
