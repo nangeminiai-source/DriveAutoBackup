@@ -74,13 +74,13 @@ fun BatteryOptimizationCard(
             // Text content
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Backup Mungkin Tidak Berjalan",
+                    text = if (com.nan.driveautobackup.ui.theme.AppStrings.language == "en") "Battery settings" else "Pengaturan baterai",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = WarningTextPrimary
                 )
                 Text(
-                    text = "Tap untuk izinkan backup di latar belakang",
+                    text = if (com.nan.driveautobackup.ui.theme.AppStrings.language == "en") "Check background restrictions" else "Periksa pembatasan aktivitas latar belakang",
                     fontSize = 12.sp,
                     color = WarningTextSecondary
                 )

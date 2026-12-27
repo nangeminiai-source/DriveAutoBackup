@@ -78,3 +78,8 @@ data class Pending(
     @PrimaryKey val path: String, val target: String, val fingerprint: String,
     val session: String? = null, val created: Long = System.currentTimeMillis()
 )
+
+data class HistoryRow(
+    @androidx.room.Embedded val log: UploadLog,
+    val verified: Long?, val removed: Long?
+)

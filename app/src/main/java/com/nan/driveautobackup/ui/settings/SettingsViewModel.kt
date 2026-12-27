@@ -11,6 +11,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
+    private val folderDao: com.nan.driveautobackup.data.local.BackupFolderDao,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
     
@@ -136,6 +137,13 @@ class SettingsViewModel @Inject constructor(
     val autoDeleteApplyPrevious = settingsRepository.autoDeleteApplyPreviousFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     
+    fun disableAllDeletion() {
+        viewModelScope.launch {
+            folderDao.disableDeletion()
+            settingsRepository.setAutoDelete(0L)
+        }
+    }
+
     fun setAutoDelete(ageMillis: Long, applyToPrevious: Boolean = false) {
         viewModelScope.launch { settingsRepository.setAutoDelete(ageMillis, applyToPrevious) }
     }

@@ -49,3 +49,6 @@ internal class LocalTree(private val resolver: ContentResolver, val tree: Uri) {
         }
     }
 }
+
+internal fun BackupFolder.retention(defaults: Retention): Retention =
+    if (useGlobalSettings) defaults else Retention(autoDeleteAge ?: 0L, deleteSince ?: 0L, includeOlder == true)

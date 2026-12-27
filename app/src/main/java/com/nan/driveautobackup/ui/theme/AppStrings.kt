@@ -178,9 +178,9 @@ object AppStrings {
     
     val autoDeleteWarning: String
         get() = if (language == "en") 
-            "Local files are only deleted after upload is verified successful. We check file size and data integrity before deleting."
+            "Custom folders have separate rules. Only local Android storage files with matching size, SHA-256 and MD5 can be deleted. Keep another copy of important files."
         else 
-            "File lokal hanya dihapus setelah upload terverifikasi sukses. Kami akan mengecek ukuran file dan integritas data sebelum menghapus."
+            "Folder khusus punya aturan terpisah. Hanya file penyimpanan lokal Android dengan ukuran, SHA-256 dan MD5 yang cocok yang dapat dihapus. Simpan salinan tambahan untuk file penting."
     
     val others: String
         get() = if (language == "en") "OTHERS" else "LAINNYA"

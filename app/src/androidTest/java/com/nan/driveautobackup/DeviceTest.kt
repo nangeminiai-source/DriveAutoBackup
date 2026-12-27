@@ -42,6 +42,9 @@ class DeviceTest {
                 assertTrue(db.logDao().getAllLogs().first().isEmpty())
                 val proof = Proof("p","tree","parent","id","a",2,"hash",4)
                 db.sync().save(proof)
+                db.logDao().insertLog(UploadLog(fileName = "a", filePath = "p", fileSize = 2,
+                    status = UploadStatus.SUCCESS, timestamp = 4, driveFileId = "id"))
+                assertEquals(4L,db.logDao().page("SUCCESS",50,0).first().single().verified)
                 db.logDao().pruneOldLogs(Long.MAX_VALUE)
                 assertEquals(proof,db.sync().proof("p"))
                 db.folderDao().enable("tree",false)

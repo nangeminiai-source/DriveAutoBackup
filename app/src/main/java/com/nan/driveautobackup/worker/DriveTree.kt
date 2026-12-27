@@ -35,7 +35,13 @@ internal class DriveTree(
 
     suspend fun child(parent: String, name: String, entries: List<Remote>): Remote {
         if (entries.any { !it.folder }) throw UnsafeTarget("Nama folder dipakai file di Drive")
-        return resolve("$parent/$name", parent, name, null, entries)
+        val key = "$parent/$name"
+        if (entries.isEmpty()) {
+            // A recently created folder may not have reached the list index yet.
+            val cached = cache.getByPath(key)?.let { api.get(it.driveId) }
+            if (cached != null && cached.folder && cached.parent == parent && cached.name == name) return cached
+        }
+        return resolve(key, parent, name, null, entries)
     }
 
     private suspend fun resolve(

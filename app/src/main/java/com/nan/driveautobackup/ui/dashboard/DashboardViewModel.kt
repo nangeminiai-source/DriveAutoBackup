@@ -33,6 +33,7 @@ import kotlinx.coroutines.ensureActive
 class DashboardViewModel @Inject constructor(
     private val application: Application,
     val control: com.nan.driveautobackup.worker.BackupControl,
+    private val folders: com.nan.driveautobackup.data.local.BackupFolderDao,
     private val sync: com.nan.driveautobackup.data.local.SyncDao,
     private val authRepository: AuthRepository,
     private val logDao: UploadLogDao,
@@ -151,6 +152,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    val rules = folders.getAllFolders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun history(filter: String?, page: Int) = logDao.page(filter, 51, page * 50)
 
     fun restore(log: com.nan.driveautobackup.data.local.UploadLog, uri: android.net.Uri) {

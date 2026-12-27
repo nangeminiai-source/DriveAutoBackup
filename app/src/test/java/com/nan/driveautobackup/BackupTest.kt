@@ -2,6 +2,7 @@ package com.nan.driveautobackup
 
 import com.nan.driveautobackup.worker.*
 import com.nan.driveautobackup.data.remote.*
+import com.nan.driveautobackup.data.local.*
 import com.nan.driveautobackup.data.repository.SettingsRepository.BackupSettings
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -69,6 +70,90 @@ class BackupTest {
 
     private fun done() = MockResponse().setBody("""{"id":"f","name":"a"}""")
     private fun ack(n: Int) = MockResponse().setResponseCode(308).addHeader("Range", "bytes=0-$n")
+
+    private class TestCache : FolderCacheDao {
+        val values = mutableMapOf<String,FolderCache>()
+        override suspend fun getByPath(path: String) = values[path]
+        override suspend fun insert(cache: FolderCache) { values[cache.folderPath] = cache }
+        override suspend fun deleteByPath(path: String) { values.remove(path) }
+        override suspend fun deleteAll() { values.clear() }
+    }
+
+    private class TestSync : SyncDao {
+        val tickets = mutableMapOf<String,Pending>()
+        override suspend fun proof(path: String): Proof? = null
+        override suspend fun byId(id: String): Proof? = null
+        override suspend fun save(proof: Proof) = Unit
+        override suspend fun pending(path: String) = tickets[path]
+        override suspend fun save(pending: Pending) { tickets[pending.path] = pending }
+        override suspend fun done(path: String) { tickets.remove(path) }
+        override suspend fun clearProofs() = Unit
+        override suspend fun clearPending() { tickets.clear() }
+    }
+
+    @Test fun recheckByIdAfterLostFolderResponse() = testApi { s, api ->
+        val tickets = TestSync()
+        val tree = DriveTree(api, TestCache(), tickets)
+        s.enqueue(MockResponse().setBody("""{"ids":["reserved"]}"""))
+        s.enqueue(MockResponse().setResponseCode(503))
+        assertTrue(runCatching { tree.child("p","Camera",emptyList()) }.isFailure)
+        assertEquals("reserved",tickets.tickets.values.single().target)
+        s.enqueue(MockResponse().setBody("""{"id":"reserved","parents":["p"],"mimeType":"application/vnd.google-apps.folder","name":"Camera"}"""))
+        assertEquals("reserved",tree.child("p","Camera",emptyList()).id)
+        assertTrue(tickets.tickets.isEmpty())
+        assertEquals(3,s.requestCount)
+        assertEquals("GET",s.takeRequest().method)
+        assertEquals("POST",s.takeRequest().method)
+        assertEquals("GET",s.takeRequest().method)
+    }
+
+    @Test fun folderTagSurvivesNewSibling() = testApi { s, api ->
+        val tree = DriveTree(api,TestCache(),TestSync())
+        val old = Remote("id","Camera","root",true,-1,null,null,identity("uri"),"1")
+        assertEquals("id",tree.source("root",listOf(old),"uri","Camera (DCIM)").id)
+        assertEquals(0,s.requestCount)
+    }
+
+    @Test fun ambiguousFolderFailsClosed() = testApi { s, api ->
+        val tree = DriveTree(api,TestCache(),TestSync())
+        val first = Remote("a","Photos","root",true,-1,null,null,null,"1")
+        assertTrue(runCatching { tree.child("root","Photos",listOf(first,first.copy(id="b"))) }
+            .exceptionOrNull() is UnsafeTarget)
+        assertEquals(0,s.requestCount)
+    }
+
+    @Test fun folderRetentionIsIndependent() {
+        val global = Retention(0,0,false)
+        val custom = BackupFolder("test","test",useGlobalSettings=false,autoDeleteAge=DAY,
+            deleteSince=2,includeOlder=false)
+        assertFalse(custom.retention(global).due(1,3*DAY))
+        assertTrue(custom.copy(includeOlder=true).retention(global).due(1,3*DAY))
+        assertFalse(custom.copy(useGlobalSettings=true).retention(global).due(1,3*DAY))
+    }
+
+    @Test fun cancelBeforeSendingData() = testApi { s, api ->
+        val error = runCatching {
+            api.transfer(s.url("/t").toString(),3,false,{"abc".byteInputStream()}) {
+                throw kotlinx.coroutines.CancellationException()
+            }
+        }.exceptionOrNull()
+        assertTrue(error is kotlinx.coroutines.CancellationException)
+        assertEquals(0,s.requestCount)
+    }
+
+    @Test fun rejectForeignSessionHost() = testApi { s, api ->
+        val failure = runCatching {
+            api.transfer("https://example.invalid/ticket",3,true,{error("read")}) {}
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(0,s.requestCount)
+    }
+
+    @Test fun zeroLengthFile() = testApi { s, api ->
+        s.enqueue(done())
+        assertEquals("f",api.transfer(s.url("/t").toString(),0,false,{error("read")}) {}.id)
+        assertEquals(0L,s.takeRequest().bodySize)
+    }
 
     @Test fun realPatchAndCreate() = testApi { server, api ->
         val url = server.url("/ticket").toString()

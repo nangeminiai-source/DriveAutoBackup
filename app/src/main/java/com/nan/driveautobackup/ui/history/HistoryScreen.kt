@@ -1,6 +1,8 @@
 package com.nan.driveautobackup.ui.history
 
 import androidx.core.net.toUri
+import com.nan.driveautobackup.worker.Retention
+import com.nan.driveautobackup.worker.retention
 
 import android.content.Intent
 import android.net.Uri
@@ -81,7 +83,31 @@ fun HistoryScreen(
     val rows by key(selectedFilter, page) { remember(selectedFilter, page) {
         dashboardViewModel.history(selectedFilter.takeUnless { it == HistoryFilter.ALL }?.name, page)
     }.collectAsState(initial = emptyList()) }
-    val recentLogs = rows.take(50)
+    val recentLogs = rows.take(50).map { it.log }
+    val sources by dashboardViewModel.rules.collectAsState()
+    val age by dashboardViewModel.autoDeleteAge.collectAsState()
+    val since by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
+    val older by dashboardViewModel.autoDeleteApplyPrevious.collectAsState()
+    val info = rows.associate { row ->
+        val source = sources.find { it.uriString == row.log.sourceUri }
+        val policy = source?.retention(Retention(age, since, older))
+        val verified = row.verified
+        val en = AppStrings.language == "en"
+        val hint = when {
+            row.log.status == UploadStatus.FAILED -> row.log.errorMessage
+            verified == null -> if (en) "Earlier record" else "Catatan terdahulu"
+            row.removed != null -> if (en) "Local copy deleted" else "Salinan lokal dihapus"
+            source?.isEnabled != true || policy == null || policy.delay == 0L -> null
+            policy.since == 0L || (!policy.older && verified < policy.since) ->
+                if (en) "Protected" else "Dilindungi"
+            else -> {
+                val day = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault())
+                    .format(Date(verified + policy.delay))
+                if (en) "Deletion check from $day" else "Cek hapus mulai $day"
+            }
+        }
+        row.log.id to Pair(hint, verified != null)
+    }
     var selected by remember { mutableStateOf<UploadLog?>(null) }
     val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -294,6 +320,7 @@ fun HistoryScreen(
                     onToggle = {
                         expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
                     },
+                    info = info,
                     retry = { dashboardViewModel.triggerBackup(it) },
                     restore = { selected = it; saveCopy.launch(it.fileName) }
                 )
@@ -348,6 +375,7 @@ fun ExpandableDateCard(
     group: DateGroup,
     isExpanded: Boolean,
     onToggle: () -> Unit,
+    info: Map<Long, Pair<String?,Boolean>>,
     retry: (UploadLog) -> Unit,
     restore: (UploadLog) -> Unit
 ) {
@@ -444,7 +472,7 @@ fun ExpandableDateCard(
                     // Log items
                     group.logs.forEachIndexed { index, log ->
                         val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast, retry = retry, restore = restore)
+                        CompactLogRowInCard(log = log, showDivider = !isLast, info = info[log.id], retry = retry, restore = restore)
                     }
                 }
             }
@@ -454,7 +482,7 @@ fun ExpandableDateCard(
 
 // Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: (UploadLog) -> Unit, restore: (UploadLog) -> Unit) {
+fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?, Boolean>?, retry: (UploadLog) -> Unit, restore: (UploadLog) -> Unit) {
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
@@ -491,7 +519,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: (UploadLog)
                     )
                     
                 }
-                if (isFailed) Text(log.errorMessage.orEmpty(), color = Destructive, fontSize = dimens.captionSize)
+                info?.first?.let { Text(it, color = if (isFailed) Destructive else MutedForeground, fontSize = dimens.captionSize) }
 
             }
             
@@ -530,7 +558,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, retry: (UploadLog)
             
             // Action icon: Drive link for success, Retry for failed
             if (isSuccess && log.driveFileId != null) {
-                IconButton(onClick = { restore(log) }) {
+                if (info?.second == true) IconButton(onClick = { restore(log) }) {
                     Icon(painterResource(R.drawable.ic_download), "Simpan salinan", tint = Primary)
                 }
                 Icon(

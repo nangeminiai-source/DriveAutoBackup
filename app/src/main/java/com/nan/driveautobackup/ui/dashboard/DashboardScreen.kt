@@ -84,6 +84,17 @@ fun DashboardContent(
     val isBackupRunning by viewModel.isBackupRunning.collectAsState()
     
     // Battery optimization state - card shows until user actually disables optimization
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.checkBatteryOptimization()
+                viewModel.loadStorageQuota()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val isBatteryOptimized by viewModel.isBatteryOptimized.collectAsState()
     
     // Cache ONLY enabled folders for display (filter isEnabled = true first)

@@ -349,6 +349,14 @@ fun SettingsScreen(
                 )
             }
 
+            TextButton(
+                onClick = { viewModel.disableAllDeletion() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (AppStrings.language == "en") "Turn off deletion for all folders"
+                    else "Matikan hapus otomatis di semua folder")
+            }
+
             // Warning Card
             Card(
                 modifier = Modifier

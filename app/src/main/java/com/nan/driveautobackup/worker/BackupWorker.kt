@@ -247,12 +247,19 @@ class BackupWorker @AssistedInject constructor(
         val pending = sync.pending(file.path)
         val blocks = mutableListOf<ByteArray>()
         val hash = checksum(file, blocks)
+        if (pending == null && listed == null && old != null &&
+            old.parent == parent && old.name == file.name && old.sha256 == hash.sha &&
+            System.currentTimeMillis() - old.verifiedAt in 0 until 300_000L) {
+            // A fast retry after upload must not create another copy during indexing.
+            skipped++
+            return
+        }
         val existing = listed ?: (pending?.target ?: old?.driveId)?.let { api.get(it) }
             ?.takeIf { it.parent == parent && it.name == file.name }
         val sameTarget = old != null && old.source == active.uriString && old.parent == parent &&
             old.name == file.name && old.driveId == existing?.id
         val action = decide(existing != null, existing?.matches(hash) == true,
-            sameTarget && old!!.sha256 == existing?.sha && existing?.size == old.bytes)
+            sameTarget && old!!.sha256 == existing?.sha && existing.size == old.bytes)
         val verified = when (action) {
             Action.CONFLICT -> throw UnsafeTarget("Konflik isi dengan Drive. Ubah nama untuk menyimpan keduanya.")
             Action.UNCHANGED -> {
@@ -332,8 +339,7 @@ class BackupWorker @AssistedInject constructor(
         throw IOException("Expired session")
     }
 
-    private suspend fun policy(): Retention = if (active.useGlobalSettings) settings.retention()
-        else Retention(active.autoDeleteAge ?: 0, active.deleteSince ?: 0, active.includeOlder == true)
+    private suspend fun policy(): Retention = active.retention(settings.retention())
 
     private suspend fun checkDelete(file: LocalEntry, proof: Proof, hash: Digest) {
         val policy = this.policy()
@@ -353,6 +359,8 @@ class BackupWorker @AssistedInject constructor(
         if (policy != this.policy() || sync.proof(file.path) != proof) return
         val doc = DocumentFile.fromSingleUri(applicationContext, file.uri) ?: throw FileNotFoundException()
         if (doc.length() != file.bytes || doc.lastModified() != file.modified || doc.name != file.name) return
+        guard(active)
+        if (policy != this.policy()) return
         if (!doc.delete()) throw UnsafeTarget("Backup aman, penyimpanan menolak penghapusan")
         sync.save(proof.copy(deletedAt = System.currentTimeMillis()))
         deleted++

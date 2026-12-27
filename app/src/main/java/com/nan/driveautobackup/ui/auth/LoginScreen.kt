@@ -56,7 +56,9 @@ fun LoginScreen(
                 val account = task.getResult(ApiException::class.java)
                 viewModel.handleSignInResult(account)
             } catch (e: ApiException) {
-                e.printStackTrace()
+                android.widget.Toast.makeText(context,
+                    "Login Google gagal (${e.statusCode}). Periksa koneksi dan izin Drive.",
+                    android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

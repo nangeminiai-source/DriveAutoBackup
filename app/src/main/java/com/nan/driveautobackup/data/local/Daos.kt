@@ -31,6 +31,9 @@ interface BackupFolderDao {
     @Update
     suspend fun updateFolder(folder: BackupFolder)
     
+    @Query("UPDATE backup_folders SET autoDeleteAge=0, deleteSince=NULL, includeOlder=0 WHERE useGlobalSettings=0")
+    suspend fun disableDeletion()
+
     @Query("DELETE FROM backup_folders")
     suspend fun deleteAllFolders()
 }
@@ -76,8 +79,14 @@ interface UploadLogDao {
     @Query("SELECT MAX(verifiedAt) FROM proof")
     fun lastVerified(): Flow<Long?>
 
-    @Query("SELECT * FROM upload_logs WHERE (:filter IS NULL OR status=:filter) ORDER BY timestamp DESC,id DESC LIMIT :limit OFFSET :offset")
-    fun page(filter: String?, limit: Int, offset: Int): Flow<List<UploadLog>>
+    @Query("""
+        SELECT l.*, p.verifiedAt AS verified, p.deletedAt AS removed
+        FROM upload_logs AS l LEFT JOIN proof AS p
+        ON p.path=l.filePath AND p.driveId=l.driveFileId AND p.verifiedAt=l.timestamp
+        WHERE (:filter IS NULL OR l.status=:filter)
+        ORDER BY l.timestamp DESC, l.id DESC LIMIT :limit OFFSET :offset
+    """)
+    fun page(filter: String?, limit: Int, offset: Int): Flow<List<HistoryRow>>
 
     @Query("DELETE FROM upload_logs WHERE id NOT IN (SELECT id FROM upload_logs ORDER BY id DESC LIMIT 2000)")
     suspend fun trim()
