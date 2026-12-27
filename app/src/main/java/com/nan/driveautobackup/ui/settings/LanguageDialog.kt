@@ -87,7 +87,6 @@ fun LanguageDialog(
                 LanguageOption(
                     flag = "🇮🇩",
                     language = "Indonesia",
-                    langCode = "id",
                     isSelected = currentLanguage == "id",
                     onClick = {
                         if (currentLanguage != "id") {
@@ -108,7 +107,6 @@ fun LanguageDialog(
                 LanguageOption(
                     flag = "🇬🇧",
                     language = "English",
-                    langCode = "en",
                     isSelected = currentLanguage == "en",
                     onClick = {
                         if (currentLanguage != "en") {
@@ -141,7 +139,6 @@ fun LanguageDialog(
 private fun LanguageOption(
     flag: String,
     language: String,
-    langCode: String,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {

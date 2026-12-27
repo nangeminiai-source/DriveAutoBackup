@@ -34,6 +34,17 @@ fun NotificationSettingsScreen(
     val dimens = AppDimens.get()
     
     val listState = rememberLazyListState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var permitted by remember { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME)
+                permitted = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     Column(
         modifier = Modifier
@@ -102,9 +113,9 @@ fun NotificationSettingsScreen(
                                 color = Foreground
                             )
                             Text(
-                                text = if (isNotificationsEnabled) AppStrings.notificationActive else AppStrings.notificationInactive,
+                                text = if (isNotificationsEnabled && permitted) AppStrings.notificationActive else AppStrings.notificationInactive,
                                 fontSize = dimens.bodySize,
-                                color = if (isNotificationsEnabled) Success else MutedForeground
+                                color = if (isNotificationsEnabled && permitted) Success else MutedForeground
                             )
                         }
                         
@@ -116,6 +127,17 @@ fun NotificationSettingsScreen(
                 }
             }
             
+            if (!permitted) item {
+                TextButton(onClick = {
+                    val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null))
+                    runCatching { context.startActivity(intent) }
+                }) {
+                    Text(if (AppStrings.language == "en") "Allow notifications in Android settings"
+                        else "Izinkan notifikasi di pengaturan Android")
+                }
+            }
+
             // Notification Types Info Card
             item {
                 Card(

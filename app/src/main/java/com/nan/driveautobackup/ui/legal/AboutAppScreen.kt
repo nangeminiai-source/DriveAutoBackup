@@ -109,7 +109,7 @@ fun AboutAppScreen(
                         )
                         
                         Text(
-                            text = "${AppStrings.version} 1.0.0",
+                            text = "${AppStrings.version} ${com.nan.driveautobackup.BuildConfig.VERSION_NAME}",
                             fontSize = dimens.bodySize,
                             color = MutedForeground,
                             modifier = Modifier.padding(top = 4.dp)

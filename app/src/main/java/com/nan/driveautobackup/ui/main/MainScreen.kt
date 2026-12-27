@@ -116,7 +116,6 @@ object MainScreenState {
 @Composable
 fun MainScreen(
     onLogout: () -> Unit,
-    onNavigateToLegalScreen: (String) -> Unit = {},
     authViewModel: AuthViewModel = hiltViewModel(),
     dashboardViewModel: DashboardViewModel = hiltViewModel(),
     foldersViewModel: FoldersViewModel = hiltViewModel(),
@@ -275,7 +274,6 @@ fun MainScreen(
                     onLogout = onLogout,
                     onNavigateToLegalScreen = { route -> legalScreenStack = listOf(route) },
                     authViewModel = authViewModel,
-                    settingsViewModel = settingsViewModel,
                     modifier = Modifier.fillMaxSize()
                 )
             }

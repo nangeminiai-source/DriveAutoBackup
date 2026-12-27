@@ -29,7 +29,7 @@ jobs:
       run: chmod +x gradlew
 
     - name: Compile, test and lint
-      run: ./gradlew --continue testDebugUnitTest lintDebug assembleDebug assembleRelease
+      run: ./gradlew --continue testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease
 
     - name: Measure APKs
       run: |
@@ -43,15 +43,38 @@ jobs:
         path: app/build/reports
         retention-days: 7
 
+    - name: Unsigned bundle for release review
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v6
+      with:
+        name: unsigned-release-bundle
+        path: app/build/outputs/bundle/release/*.aab
+        if-no-files-found: error
+        retention-days: 7
+
     - name: Upload APK
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/upload-artifact@v6
       with:
         name: app-debug
         path: app/build/outputs/apk/debug/app-debug.apk
+        if-no-files-found: error
         retention-days: 7
 
   device:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 21
+            target: default
+            arch: x86
+          - api: 35
+            target: google_apis
+            arch: x86_64
+          - api: 36
+            target: google_apis
+            arch: x86_64
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -67,17 +90,17 @@ jobs:
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
         chmod +x gradlew
-    - name: Android 15 startup and database upgrade
+    - name: Android startup and database upgrade
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       with:
-        api-level: 35
-        target: google_apis
-        arch: x86_64
+        api-level: ${{ matrix.api }}
+        target: ${{ matrix.target }}
+        arch: ${{ matrix.arch }}
         disable-animations: true
         script: ./gradlew connectedDebugAndroidTest
     - uses: actions/upload-artifact@v6
       if: always()
       with:
-        name: device-report
+        name: device-report-${{ matrix.api }}
         path: app/build/reports/androidTests
         retention-days: 7

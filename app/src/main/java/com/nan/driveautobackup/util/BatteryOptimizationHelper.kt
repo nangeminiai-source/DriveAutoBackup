@@ -44,20 +44,6 @@ object BatteryOptimizationHelper {
     }
     
     /**
-     * Create an intent to request battery optimization exemption.
-     * This will show a system dialog asking user to whitelist the app.
-     * 
-     * @return Intent to start, or null if not supported (Android < 6.0)
-     */
-    fun createRequestIgnoreBatteryOptimizationsIntent(context: Context): Intent? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return null
-        }
-        
-        return createBatteryOptimizationSettingsIntent()
-    }
-    
-    /**
      * Create an intent to open battery optimization settings page.
      * This is a fallback if the direct request intent is not available.
      */

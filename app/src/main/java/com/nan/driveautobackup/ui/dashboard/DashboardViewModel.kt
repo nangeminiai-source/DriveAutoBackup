@@ -155,13 +155,16 @@ class DashboardViewModel @Inject constructor(
     val rules = folders.getAllFolders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun history(filter: String?, page: Int) = logDao.page(filter, 51, page * 50)
 
-    fun restore(log: com.nan.driveautobackup.data.local.UploadLog, uri: android.net.Uri) {
+    fun restore(eventId: Long, uri: android.net.Uri) {
         viewModelScope.launch {
+            android.widget.Toast.makeText(application, "Menyiapkan salinan…", android.widget.Toast.LENGTH_SHORT).show()
             val result = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     control.lock.withLock {
+                        val log = requireNotNull(logDao.event(eventId))
                         val id = requireNotNull(log.driveFileId)
                         val proof = requireNotNull(sync.byId(id))
+                        require(proof.verifiedAt == log.timestamp && proof.path == log.filePath)
                         require(control.bind(requireNotNull(driveService.owner())) && !control.signingOut)
                         val api = driveService.api()
                         val file = requireNotNull(api.get(id))

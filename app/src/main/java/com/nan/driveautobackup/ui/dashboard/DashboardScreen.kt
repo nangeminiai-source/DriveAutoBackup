@@ -202,7 +202,7 @@ fun DashboardContent(
                     if (isBatteryOptimized) {
                         BatteryOptimizationCard(
                             onClick = {
-                                BatteryOptimizationHelper.createRequestIgnoreBatteryOptimizationsIntent(context)?.let {
+                                BatteryOptimizationHelper.createBatteryOptimizationSettingsIntent()?.let {
                                     runCatching { context.startActivity(it) }
                                 }
                                 viewModel.checkBatteryOptimization()
@@ -703,6 +703,7 @@ fun ActivityRowInCard(log: UploadLog) {
         when (log.status) {
             UploadStatus.SUCCESS -> Triple(appColors.successLight, appColors.success, R.drawable.ic_check_circle)
             UploadStatus.FAILED -> Triple(appColors.redLight, appColors.redDark, R.drawable.ic_warning)
+            UploadStatus.UNVERIFIED -> Triple(appColors.blueLight, appColors.blueDark, R.drawable.ic_info)
             UploadStatus.UPLOADING -> Triple(appColors.blueLight, appColors.blueDark, R.drawable.ic_loading)
         }
     }

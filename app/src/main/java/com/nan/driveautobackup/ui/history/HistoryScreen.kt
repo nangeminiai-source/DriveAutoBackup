@@ -94,6 +94,7 @@ fun HistoryScreen(
         val verified = row.verified
         val en = AppStrings.language == "en"
         val hint = when {
+            row.log.status == UploadStatus.UNVERIFIED -> if (en) "Legacy record · not verified" else "Riwayat lama · belum diverifikasi"
             row.log.status == UploadStatus.FAILED -> row.log.errorMessage
             verified == null -> if (en) "Earlier record" else "Catatan terdahulu"
             row.removed != null -> if (en) "Local copy deleted" else "Salinan lokal dihapus"
@@ -108,7 +109,7 @@ fun HistoryScreen(
         }
         row.log.id to Pair(hint, verified != null)
     }
-    var selected by remember { mutableStateOf<UploadLog?>(null) }
+    var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
     val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -322,7 +323,7 @@ fun HistoryScreen(
                     },
                     info = info,
                     retry = { dashboardViewModel.triggerBackup(it) },
-                    restore = { selected = it; saveCopy.launch(it.fileName) }
+                    restore = { selected = it.id; saveCopy.launch(it.fileName) }
                 )
                 }
             }
@@ -534,6 +535,10 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?
                 contentAlignment = Alignment.Center
             ) {
                 when {
+                    log.status == UploadStatus.UNVERIFIED -> Icon(
+                        painterResource(R.drawable.ic_info), "Belum diverifikasi", tint = Primary,
+                        modifier = Modifier.size(14.dp)
+                    )
                     isSuccess -> Icon(
                         painter = painterResource(id = R.drawable.ic_check_circle),
                         contentDescription = "Success",

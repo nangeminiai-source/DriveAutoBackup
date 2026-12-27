@@ -15,7 +15,3 @@
 
 # Keep Worker
 -keep class com.nan.driveautobackup.worker.BackupWorker { *; }
-
-# Keep Google Client
--keep class com.google.api.services.drive.** { *; }
--keep class com.google.api.client.** { *; }

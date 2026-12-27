@@ -71,7 +71,7 @@ internal class DriveTree(
             }
         }
         if (folder.id != previous?.driveId) cache.insert(FolderCache(key, folder.id))
-        sync.done(pendingKey)
+        if (previous == null || previous.driveId != folder.id) sync.done(pendingKey)
         return folder
     }
 }

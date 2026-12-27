@@ -38,7 +38,7 @@ object DatabaseModule {
             db.execSQL("ALTER TABLE backup_folders ADD COLUMN includeOlder INTEGER")
             db.execSQL("ALTER TABLE upload_logs ADD COLUMN sourceUri TEXT")
             // Legacy success rows and sessions did not verify content or bind a version.
-            db.execSQL("DELETE FROM upload_logs WHERE status='SUCCESS'")
+            db.execSQL("UPDATE upload_logs SET status='UNVERIFIED' WHERE status IN ('SUCCESS','UPLOADING')")
             db.execSQL("UPDATE backup_folders SET autoDeleteAge=0 WHERE useGlobalSettings=0")
             db.execSQL("DROP TABLE IF EXISTS resume_sessions")
             db.execSQL("CREATE TABLE proof (path TEXT NOT NULL PRIMARY KEY, source TEXT NOT NULL, parent TEXT NOT NULL, driveId TEXT NOT NULL, name TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, verifiedAt INTEGER NOT NULL, deletedAt INTEGER)")

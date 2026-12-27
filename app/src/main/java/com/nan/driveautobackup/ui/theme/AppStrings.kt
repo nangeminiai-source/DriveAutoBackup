@@ -502,7 +502,7 @@ object AppStrings {
         get() = if (language == "en")
             "Old files that have passed the time limit will be deleted on the next backup"
         else
-            "File lama yang sudah melewati batas waktu akan terhapus di backup berikutnya"
+            "File lama yang sudah melewati batas waktu akan diperiksa lagi di backup berikutnya"
     
     val autoDeleteApplyPreviousConfirmTitle: String
         get() = if (language == "en") "Warning" else "Peringatan"
@@ -627,7 +627,7 @@ object AppStrings {
         get() = if (language == "en") 
             "Yes! The app will detect if a file is not in Google Drive and will re-upload it in the next backup."
         else 
-            "Ya! Aplikasi akan mendeteksi jika file tidak ada di Google Drive dan akan meng-upload ulang file tersebut pada backup berikutnya."
+            "Ya, jika sumber lokal masih ada dan lolos filter. File yang baru diunggah memiliki masa tunggu lima menit. Menghapus file di HP tidak menghapus salinan Drive."
     
     val faqQ6: String
         get() = if (language == "en") 
@@ -651,7 +651,7 @@ object AppStrings {
         get() = if (language == "en") 
             "All backup files are stored in the 'DriveAutoBackup' folder in your Google Drive. Each folder you choose will have a subfolder with the same name."
         else 
-            "Semua file backup disimpan di folder 'DriveAutoBackup' di Google Drive Anda. Setiap folder yang Anda pilih akan memiliki subfolder dengan nama yang sama."
+            "Semua file backup disimpan di folder 'DriveAutoBackup' di Google Drive Anda. Folder dengan nama sama dapat diberi akhiran untuk membedakan sumber."
     
     val faqQ8: String
         get() = if (language == "en") 
@@ -987,9 +987,9 @@ object AppStrings {
     
     val ppDataSafeDesc: String
         get() = if (language == "en")
-            "We do NOT collect, store, or send your data to any servers. All backup data is stored directly to your Google Drive."
+            "Files go directly to your Google Drive. The developer does not store a separate copy on a server."
         else
-            "Kami TIDAK mengumpulkan, menyimpan, atau mengirimkan data Anda ke server manapun. Semua data backup disimpan langsung ke Google Drive Anda."
+            "File dikirim langsung ke Google Drive Anda. Pengembang tidak menyimpan salinan file di server sendiri."
     
     val ppLocalDataDesc: String
         get() = if (language == "en") "Data stored on your device:" else "Data yang disimpan di perangkat Anda:"
@@ -1005,9 +1005,9 @@ object AppStrings {
     
     val ppLocalDataNote: String
         get() = if (language == "en")
-            "This data is stored in the local device database and is not sent anywhere."
+            "Verification records and upload sessions are stored on this device. File IDs and folder identifiers are used to match copies in Google Drive."
         else
-            "Data ini tersimpan di database lokal perangkat dan tidak dikirim ke mana pun."
+            "Bukti verifikasi dan sesi transfer tersimpan di perangkat. ID file dan penanda sumber folder digunakan untuk mencocokkan salinan di Google Drive."
     
     val ppSection4Title: String
         get() = if (language == "en") "4. Data Security" else "4. Keamanan Data"
@@ -1183,9 +1183,9 @@ object AppStrings {
     
     val tosSection6Bullet1: String
         get() = if (language == "en") 
-            "Security verification system (Safety Check) is always automatically active to ensure files in Google Drive are valid (size & MD5) before local files are deleted."
+            "Security verification system (Safety Check) is always automatically active to ensure files in Google Drive are valid (size, SHA-256 & MD5) before local files are deleted."
         else 
-            "Sistem verifikasi keamanan (Safety Check) selalu aktif secara otomatis untuk memastikan file di Google Drive valid (ukuran & MD5) sebelum file lokal dihapus."
+            "Sistem verifikasi keamanan (Safety Check) selalu aktif secara otomatis untuk memastikan file di Google Drive valid (ukuran, SHA-256 & MD5) sebelum file lokal dihapus."
     
     val tosSection6Bullet2: String
         get() = if (language == "en") "Developer is not responsible for deleted files." else "Developer tidak bertanggung jawab atas file yang terhapus."
@@ -1258,9 +1258,9 @@ object AppStrings {
     
     val faqHelpA5: String
         get() = if (language == "en")
-            "Yes! The app will detect if a file is not in Google Drive and will re-upload that file on the next backup."
+            "Yes, if the local source still exists and matches the filters. A five-minute grace period applies after upload. Deleting a local file does not delete its Drive copy."
         else
-            "Ya! Aplikasi akan mendeteksi jika file tidak ada di Google Drive dan akan meng-upload ulang file tersebut pada backup berikutnya."
+            "Ya, jika sumber lokal masih ada dan lolos filter. File yang baru diunggah memiliki masa tunggu lima menit. Menghapus file di HP tidak menghapus salinan Drive."
     
     val faqHelpQ6: String
         get() = if (language == "en") "Why isn't backup running?" else "Mengapa backup tidak berjalan?"
@@ -1276,9 +1276,9 @@ object AppStrings {
     
     val faqHelpA7: String
         get() = if (language == "en")
-            "All backup files are stored in the 'DriveAutoBackup' folder in your Google Drive. Each folder you select will have a subfolder with the same name."
+            "All backup files are stored in the 'DriveAutoBackup' folder in your Google Drive. Identically named sources can receive different suffixes."
         else
-            "Semua file backup disimpan di folder 'DriveAutoBackup' di Google Drive Anda. Setiap folder yang Anda pilih akan memiliki subfolder dengan nama yang sama."
+            "Semua file backup disimpan di folder 'DriveAutoBackup' di Google Drive Anda. Folder dengan nama sama dapat diberi akhiran untuk membedakan sumber."
     
     val faqHelpQ8: String
         get() = if (language == "en") "Can I rename the backup folder in Google Drive?" else "Bolehkah saya mengubah nama folder backup di Google Drive?"
@@ -1366,10 +1366,6 @@ object AppStrings {
     fun notifResuming(fileName: String, uploaded: String, total: String): String =
         if (language == "en") "Resuming $fileName ($uploaded/$total)"
         else "Melanjutkan $fileName ($uploaded/$total)"
-
-    fun notifProgressCounter(current: Int, total: Int): String =
-        if (language == "en") "Processing $current files..."
-        else "Memproses $current file..."
 
     val notifCompleteTitle: String
         get() = if (language == "en") "Backup Complete" else "Backup Selesai"

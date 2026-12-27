@@ -16,6 +16,7 @@ class BackupControl @Inject constructor(
     @ApplicationContext private val app: Context,
     private val drive: DriveService
 ) {
+    // Serializes manual and periodic jobs with restore and account cleanup.
     val lock = Mutex()
     val generation = AtomicLong()
     private val prefs = app.getSharedPreferences("backup_control", Context.MODE_PRIVATE)

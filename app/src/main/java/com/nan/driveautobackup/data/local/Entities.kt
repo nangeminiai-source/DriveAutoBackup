@@ -46,7 +46,7 @@ data class UploadLog(
 )
 
 enum class UploadStatus {
-    UPLOADING, SUCCESS, FAILED
+    UPLOADING, SUCCESS, FAILED, UNVERIFIED
 }
 
 /**

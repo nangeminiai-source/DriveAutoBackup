@@ -39,7 +39,7 @@ class DeviceTest {
             runBlocking {
                 assertEquals(0L,db.folderDao().find("tree")!!.autoDeleteAge)
                 assertEquals(0,db.logDao().getSuccessCount().first())
-                assertTrue(db.logDao().getAllLogs().first().isEmpty())
+                assertEquals(UploadStatus.UNVERIFIED,db.logDao().getAllLogs().first().single().status)
                 val proof = Proof("p","tree","parent","id","a",2,"hash",4)
                 db.sync().save(proof)
                 db.logDao().insertLog(UploadLog(fileName = "a", filePath = "p", fileSize = 2,

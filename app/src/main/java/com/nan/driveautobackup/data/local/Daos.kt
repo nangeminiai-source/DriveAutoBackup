@@ -76,6 +76,9 @@ interface UploadLogDao {
     @Query("SELECT COALESCE(SUM(bytes), 0) FROM proof")
     fun getSuccessTotalSize(): Flow<Long>
     
+    @Query("SELECT * FROM upload_logs WHERE id=:id")
+    suspend fun event(id: Long): UploadLog?
+
     @Query("SELECT MAX(verifiedAt) FROM proof")
     fun lastVerified(): Flow<Long?>
 

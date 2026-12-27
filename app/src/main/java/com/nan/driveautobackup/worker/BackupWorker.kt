@@ -119,7 +119,9 @@ class BackupWorker @AssistedInject constructor(
             logs.trim()
             if (retryPath != null && !foundRetry && failed == 0) throw UnsafeTarget("File tidak ditemukan atau dikecualikan oleh pengaturan")
             guard()
-            control.status.value = "Terverifikasi $success · Tetap $skipped · Gagal $failed · Dihapus $deleted" +
+            control.status.value = (if (AppStrings.language == "en")
+                "Verified $success · Skipped $skipped · Failed $failed · Deleted $deleted"
+                else "Terverifikasi $success · Tetap $skipped · Gagal $failed · Dihapus $deleted") +
                 if (message.isEmpty()) "" else "\n$message"
             if (notifyUser && settings.getNotifications() && (success + failed + deleted > 0)) showCompletionNotification(failed)
             when {
@@ -179,8 +181,8 @@ class BackupWorker @AssistedInject constructor(
         currentCoroutineContext().ensureActive()
         if (isStopped || control.signingOut || control.paused.value ||
             generation != control.generation.get() || drive.owner() != owner) throw Stopped()
-        if (settings.getWifiOnly() && !isConnectedToWiFi()) throw Wait("Menunggu Wi-Fi")
-        if (settings.getChargingOnly() && !isCharging()) throw Wait("Menunggu pengisian daya")
+        if (settings.getWifiOnly() && !isConnectedToWiFi()) throw Wait(if (AppStrings.language == "en") "Waiting for Wi-Fi" else "Menunggu Wi-Fi")
+        if (settings.getChargingOnly() && !isCharging()) throw Wait(if (AppStrings.language == "en") "Waiting for power" else "Menunggu pengisian daya")
         if (!isNetworkAvailable()) throw Wait(AppStrings.notifWaitingNet)
         if (Build.VERSION.SDK_INT >= 29 &&
             applicationContext.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)
@@ -259,7 +261,7 @@ class BackupWorker @AssistedInject constructor(
         val sameTarget = old != null && old.source == active.uriString && old.parent == parent &&
             old.name == file.name && old.driveId == existing?.id
         val action = decide(existing != null, existing?.matches(hash) == true,
-            sameTarget && old!!.sha256 == existing?.sha && existing.size == old.bytes)
+            sameTarget && old!!.sha256 == existing?.sha && existing.size == old.bytes && !existing.md5.isNullOrBlank())
         val verified = when (action) {
             Action.CONFLICT -> throw UnsafeTarget("Konflik isi dengan Drive. Ubah nama untuk menyimpan keduanya.")
             Action.UNCHANGED -> {

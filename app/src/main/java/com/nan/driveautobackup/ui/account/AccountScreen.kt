@@ -55,7 +55,6 @@ fun AccountScreen(
     onLogout: () -> Unit,
     onNavigateToLegalScreen: (String) -> Unit,
     authViewModel: AuthViewModel,
-    settingsViewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
     accountViewModel: AccountViewModel = hiltViewModel()
 ) {
@@ -142,7 +141,7 @@ fun AccountScreen(
     // Calculate success rate
     val successRate = remember(recentLogs) {
         val successCount = recentLogs.count { it.status == com.nan.driveautobackup.data.local.UploadStatus.SUCCESS }
-        val totalCount = recentLogs.size
+        val totalCount = recentLogs.count { it.status != com.nan.driveautobackup.data.local.UploadStatus.UNVERIFIED }
         if (totalCount > 0) {
             String.format(java.util.Locale.getDefault(), "%.1f%%", (successCount.toFloat() / totalCount) * 100)
         } else "0%"
@@ -776,21 +775,3 @@ fun MenuRow(
         )
     }
 }
-
-// For backward compatibility
-@Composable
-fun AccountContent(
-    onLogout: () -> Unit,
-    onNavigateToLegalScreen: (String) -> Unit = {},
-    authViewModel: AuthViewModel = hiltViewModel(),
-    accountViewModel: AccountViewModel = hiltViewModel(),
-    settingsViewModel: SettingsViewModel = hiltViewModel()
-) = AccountScreen(
-    onLogout = onLogout,
-    onNavigateToLegalScreen = onNavigateToLegalScreen,
-    modifier = Modifier,
-    authViewModel = authViewModel,
-    accountViewModel = accountViewModel,
-    settingsViewModel = settingsViewModel
-)
-
