@@ -2,6 +2,7 @@ package com.nan.driveautobackup
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.nan.driveautobackup.data.local.*
@@ -27,6 +28,27 @@ class DeviceTest {
             assertEquals(listOf("p2"),dao.trackedPaths("tree"))
             assertEquals(old.copy(missingSince=12),dao.byId("id"))
             assertEquals(2,db.logDao().getSuccessCount().first())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun largeScanKeepsHistoryBoundedDuringInsert() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val logs = db.logDao()
+            db.withTransaction {
+                for (i in 1..2501) {
+                    logs.insertLog(UploadLog(fileName="photo-$i", filePath="uri/$i", fileSize=42,
+                        timestamp=i.toLong(), status=if (i % 2 == 0) UploadStatus.SUCCESS else UploadStatus.FAILED))
+                }
+            }
+            assertEquals(2000, logs.getAllLogs().first().size)
+            assertEquals(502L, logs.page(null,50,1950).first().last().log.id)
+            val failures = logs.page("FAILED",51,0).first()
+            assertEquals(51, failures.size)
+            assertEquals(2501L, failures.first().log.id)
+            assertEquals(2401L, failures.last().log.id)
         } finally {
             db.close()
         }

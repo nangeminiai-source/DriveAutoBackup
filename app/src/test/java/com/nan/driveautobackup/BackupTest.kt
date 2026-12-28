@@ -322,6 +322,39 @@ class BackupTest {
         }
     }
 
+    @Test fun twelveMiBUpdateRecoversAfterLostResponseOnSameSession() = testApi { s, api ->
+        val content = ByteArray(6 * CHUNK) { (it % 199).toByte() }
+        val hashes = mutableListOf<ByteArray>()
+        digest(content.inputStream(), hashes) {}
+        val file = Remote("f", "a", "p", false, 2, null, null, null, "v1", "tag")
+        val location = s.url("/ticket").toString()
+        s.enqueue(MockResponse().addHeader("Location", location))
+        s.enqueue(ack(CHUNK - 1))
+        s.enqueue(MockResponse().setResponseCode(503))
+        val ticket = api.start("f",file,"a","p","video/mp4",content.size.toLong())
+        val failure = runCatching {
+            api.transfer(ticket,content.size.toLong(),false,{ content.inputStream() },hashes) {}
+        }.exceptionOrNull()
+        assertEquals(503,(failure as DriveError).code)
+        val patch = s.takeRequest()
+        assertEquals("PATCH",patch.method)
+        assertEquals("tag",patch.getHeader("If-Match"))
+        assertArrayEquals(content.copyOfRange(0,CHUNK), s.takeRequest().body.readByteArray())
+        assertArrayEquals(content.copyOfRange(CHUNK,2*CHUNK), s.takeRequest().body.readByteArray())
+        // The second block made it to Drive before the server returned an error.
+        for (i in 2..5) s.enqueue(ack(i*CHUNK-1))
+        s.enqueue(done())
+        val result = api.transfer(ticket,content.size.toLong(),true,{ content.inputStream() },hashes) {}
+        assertEquals("f",result.id)
+        assertEquals(8,s.requestCount)
+        assertEquals(0L,s.takeRequest().bodySize)
+        for (i in 2..5) {
+            val request = s.takeRequest()
+            assertEquals("/ticket",request.path)
+            assertArrayEquals(content.copyOfRange(i*CHUNK,(i+1)*CHUNK),request.body.readByteArray())
+        }
+    }
+
     @Test fun earlyEof() = testApi { s, api ->
         val error = runCatching { api.transfer(s.url("/t").toString(),10,false,{"a".byteInputStream()}) {} }.exceptionOrNull()
         assertTrue(error is EOFException)

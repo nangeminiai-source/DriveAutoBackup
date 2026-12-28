@@ -43,24 +43,15 @@ interface UploadLogDao {
     @Query("SELECT * FROM upload_logs ORDER BY timestamp DESC")
     fun getAllLogs(): Flow<List<UploadLog>>
 
-    @Query("SELECT * FROM upload_logs WHERE status = :status ORDER BY timestamp DESC")
-    fun getLogsByStatus(status: UploadStatus): Flow<List<UploadLog>>
-    
-    // For duplicate detection: find successful upload by file path
-    @Query("SELECT * FROM upload_logs WHERE filePath = :path AND status = 'SUCCESS' ORDER BY timestamp DESC LIMIT 1")
-    suspend fun getSuccessfulLogByPath(path: String): UploadLog?
-
     @Insert
-    suspend fun insertLog(log: UploadLog)
-    
-    // Upsert: Update existing log or insert new (prevents duplicate entries)
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertLog(log: UploadLog)
-    
-    // Delete log by file path (for cleanup)
-    @Query("DELETE FROM upload_logs WHERE filePath = :path")
-    suspend fun deleteLogByPath(path: String)
-    
+    suspend fun appendEvent(log: UploadLog)
+
+    @androidx.room.Transaction
+    suspend fun insertLog(log: UploadLog) {
+        appendEvent(log)
+        trim()
+    }
+
     @Query("DELETE FROM upload_logs")
     suspend fun deleteAllLogs()
     
@@ -91,7 +82,7 @@ interface UploadLogDao {
     """)
     fun page(filter: String?, limit: Int, offset: Int): Flow<List<HistoryRow>>
 
-    @Query("DELETE FROM upload_logs WHERE id NOT IN (SELECT id FROM upload_logs ORDER BY id DESC LIMIT 2000)")
+    @Query("DELETE FROM upload_logs WHERE id <= (SELECT id FROM upload_logs ORDER BY id DESC LIMIT 1 OFFSET 2000)")
     suspend fun trim()
 
     @Query("SELECT * FROM upload_logs ORDER BY timestamp DESC,id DESC LIMIT :limit")
