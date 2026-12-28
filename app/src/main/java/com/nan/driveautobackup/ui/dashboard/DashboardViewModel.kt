@@ -1,6 +1,7 @@
 package com.nan.driveautobackup.ui.dashboard
 
 import android.app.Application
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.Constraints
@@ -174,7 +175,7 @@ class DashboardViewModel @Inject constructor(
                         val file = requireNotNull(api.get(id))
                         require(file.sha == proof.sha256 && file.size == proof.bytes)
                         require(uri.toString() != proof.path)
-                        val sourceUri = android.net.Uri.parse(proof.path)
+                        val sourceUri = proof.path.toUri()
                         if (sourceUri.authority == uri.authority && android.provider.DocumentsContract.isDocumentUri(application, uri)) {
                             require(android.provider.DocumentsContract.getDocumentId(sourceUri) !=
                                 android.provider.DocumentsContract.getDocumentId(uri))
