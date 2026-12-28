@@ -82,6 +82,7 @@ fun DashboardContent(
     val paused by viewModel.control.paused.collectAsState()
     val status by viewModel.control.status.collectAsState()
     val isBackupRunning by viewModel.isBackupRunning.collectAsState()
+    val manualPending by viewModel.manualPending.collectAsState()
     
     // Battery optimization state - card shows until user actually disables optimization
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -371,7 +372,7 @@ fun DashboardContent(
                     if (!isBackupRunning && !paused) TextButton(onClick = { viewModel.control.stop(true) }) {
                         Text(if (AppStrings.language == "en") "Pause schedule" else "Jeda jadwal")
                     }
-                    TextButton(onClick = { viewModel.control.stop(false) }) {
+                    if (!paused && (isBackupRunning || manualPending)) TextButton(onClick = { viewModel.control.stop(false) }) {
                         Text(if (AppStrings.language == "en") "Stop this run" else "Hentikan sesi ini")
                     }
                 }

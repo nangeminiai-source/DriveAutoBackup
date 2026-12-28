@@ -324,7 +324,7 @@ class BackupWorker @AssistedInject constructor(
                     sync.save(ticket)
                 }
             try {
-                val result = api.transfer(session, file.bytes, resume, { open(file) }, blocks) { position ->
+                val result = api.transfer(session, file.bytes, resume, { open(file) }, blocks, file.mime) { position ->
                     guard(active)
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastProgress >= 750 || lastProgress == 0L) {
@@ -334,7 +334,7 @@ class BackupWorker @AssistedInject constructor(
                             current != null -> AppStrings.notifUpdating(file.name)
                             else -> AppStrings.notifUploading(file.name)
                         }
-                        control.status.value = "$text · $percent%"
+                        control.status.value = if (resume) text else "$text · $percent%"
                         setForeground(createForegroundInfo(text, percent, 100))
                         lastProgress = now
                     }
@@ -343,6 +343,11 @@ class BackupWorker @AssistedInject constructor(
                     throw UnsafeTarget("Checksum hasil upload berbeda atau kosong")
                 if (checksum(file) != hash) throw UnsafeTarget("File berubah selama upload")
                 return api.get(result.id) ?: throw UnsafeTarget("Belum bisa memastikan hasil upload")
+            } catch (e: DriveError) {
+                // Never immediately replay a failed request. Discard a rejected session
+                // while retaining its preallocated ID for reconciliation on the next pass.
+                if (e.code in 400..499 && !e.transient) sync.save(ticket.copy(session = null))
+                throw e
             } catch (_: DriveApi.Expired) {
                 val found = api.get(ticket.target)
                 if (found?.matches(hash) == true) return found

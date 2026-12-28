@@ -259,6 +259,69 @@ class BackupTest {
         assertEquals("efghij",s.takeRequest().body.readUtf8())
     }
 
+    @Test fun unalignedResumeAcrossBlocksPreservesBytesAndChunkSize() = testApi { s, api ->
+        val data = ByteArray(2 * CHUNK + 123) { (it % 251).toByte() }
+        val hashes = mutableListOf<ByteArray>()
+        digest(data.inputStream(), hashes) {}
+        s.enqueue(ack(42))
+        s.enqueue(ack(42 + CHUNK))
+        s.enqueue(ack(42 + 2 * CHUNK))
+        s.enqueue(done())
+        var opens = 0
+        api.transfer(s.url("/t").toString(), data.size.toLong(), true, {
+            opens++
+            data.inputStream()
+        }, hashes, "video/mp4") {}
+        assertEquals(1, opens)
+        assertEquals(4, s.requestCount)
+        assertEquals(0L, s.takeRequest().bodySize)
+        for (start in listOf(43, 43 + CHUNK, 43 + 2 * CHUNK)) {
+            val end = minOf(data.size, start + CHUNK)
+            val request = s.takeRequest()
+            assertEquals("bytes $start-${end-1}/${data.size}", request.getHeader("Content-Range"))
+            assertEquals("video/mp4", request.getHeader("Content-Type"))
+            assertArrayEquals(data.copyOfRange(start, end), request.body.readByteArray())
+        }
+    }
+
+    @Test fun partialAckAndChangedFollowingBlockCannotMixVersions() = testApi { s, api ->
+        val data = ByteArray(CHUNK + 50)
+        val hashes = mutableListOf<ByteArray>()
+        digest(data.inputStream(), hashes) {}
+        data[CHUNK] = 7
+        s.enqueue(ack(5))
+        s.enqueue(done())
+        val failure = runCatching {
+            api.transfer(s.url("/t").toString(), data.size.toLong(), false, { data.inputStream() }, hashes) {}
+        }.exceptionOrNull()
+        assertTrue(failure is UnsafeTarget)
+        assertEquals(1, s.requestCount)
+    }
+
+    @Test fun refreshExpiredAccessTokenOnlyOnce() {
+        MockWebServer().use { server ->
+            server.start()
+            val refreshes = mutableListOf<Boolean>()
+            val api = DriveApi(OkHttpClient(), { refreshes.add(it); if (it) "new" else "old" },
+                server.url("/").toString().trimEnd('/'))
+            server.enqueue(MockResponse().setResponseCode(401))
+            server.enqueue(done())
+            assertEquals("f", api.get("f")?.id)
+            assertEquals(listOf(false,true), refreshes)
+            assertEquals("Bearer old",server.takeRequest().getHeader("Authorization"))
+            assertEquals("Bearer new",server.takeRequest().getHeader("Authorization"))
+        }
+    }
+
+    @Test fun quotaAndRateLimitAreDifferent() = testApi { s, api ->
+        for (reason in listOf("storageQuotaExceeded", "userRateLimitExceeded")) {
+            s.enqueue(MockResponse().setResponseCode(403).setBody(
+                """{"error":{"errors":[{"reason":"$reason"}]}}"""))
+            val error = runCatching { api.get("f") }.exceptionOrNull() as DriveError
+            assertEquals(reason == "userRateLimitExceeded", error.transient)
+        }
+    }
+
     @Test fun earlyEof() = testApi { s, api ->
         val error = runCatching { api.transfer(s.url("/t").toString(),10,false,{"a".byteInputStream()}) {} }.exceptionOrNull()
         assertTrue(error is EOFException)

@@ -34,6 +34,7 @@ class BackupControl @Inject constructor(
     }
 
     fun stop(pause: Boolean) {
+        if (paused.value && !pause) return
         generation.incrementAndGet()
         paused.value = pause
         prefs.edit { putBoolean("paused", pause) }

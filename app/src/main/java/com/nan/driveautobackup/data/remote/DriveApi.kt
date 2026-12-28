@@ -4,6 +4,7 @@ import com.nan.driveautobackup.worker.*
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.json.JSONArray
@@ -134,7 +135,7 @@ class DriveApi(
         val request = Request.Builder()
             .url("$origin/upload/drive/v3/files$suffix?uploadType=resumable&fields=$FIELDS")
             .method(if (existing == null) "POST" else "PATCH", meta.toString().toRequestBody(json))
-            .header("X-Upload-Content-Type", mime).header("X-Upload-Content-Length", size.toString())
+            .header("X-Upload-Content-Type", (mime.toMediaTypeOrNull() ?: binary).toString()).header("X-Upload-Content-Length", size.toString())
         existing?.etag?.let { request.header("If-Match", it) }
         return call(request.build()).use {
             it.requireOk()
@@ -148,38 +149,57 @@ class DriveApi(
 
     suspend fun transfer(
         session: String, total: Long, resume: Boolean, open: () -> InputStream,
-        expected: List<ByteArray>? = null, checkpoint: suspend (Long) -> Unit
+        expected: List<ByteArray>? = null, mime: String? = null, checkpoint: suspend (Long) -> Unit
     ): Remote {
         var offset = 0L
+        val mediaType = mime?.toMediaTypeOrNull() ?: binary
         var probe = resume
         var stream: InputStream? = null
         val buffer = ByteArray(minOf(total, CHUNK.toLong()).toInt())
+        var staged: ByteArray? = null
+        fun readBlock(input: InputStream, start: Long, dst: ByteArray) {
+            val length = minOf(total - start, CHUNK.toLong()).toInt()
+            DataInputStream(input).readFully(dst, 0, length)
+            if (expected != null) {
+                val sum = java.security.MessageDigest.getInstance("SHA-256")
+                sum.update(dst, 0, length)
+                if (!sum.digest().contentEquals(expected.getOrNull((start / CHUNK).toInt())))
+                    throw UnsafeTarget("Isi berubah saat upload, transfer dihentikan")
+            }
+        }
         try {
             while (true) {
                 checkpoint(offset)
-                // Re-read the containing block after an unaligned partial acknowledgement.
-                // Verify every byte against the original preflight before submitting it.
-                val start = if (expected == null) offset else offset - (offset % CHUNK)
-                val skip = if (probe) 0 else (offset - start).toInt()
-                val length = if (probe) 0 else minOf(total - start, buffer.size.toLong()).toInt()
-                val n = length - skip
-                if (length > 0) {
+                val n = if (probe) 0 else minOf(total - offset, CHUNK.toLong()).toInt()
+                if (n > 0) {
+                    val shift = if (expected == null) 0 else (offset % CHUNK).toInt()
+                    val start = offset - shift
                     val input = stream ?: open().also {
                         stream = it
                         it.seekForward(start) { checkpoint(offset) }
                     }
-                    DataInputStream(input).readFully(buffer, 0, length)
-                    if (expected != null) {
-                        val sum = java.security.MessageDigest.getInstance("SHA-256")
-                        sum.update(buffer, 0, length)
-                        if (!sum.digest().contentEquals(expected.getOrNull((start / CHUNK).toInt())))
-                            throw UnsafeTarget("Isi berubah saat upload, transfer dihentikan")
+                    if (shift == 0) {
+                        readBlock(input, start, buffer)
+                    } else {
+                        // Range may end anywhere. Verify aligned source blocks, but always send
+                        // a whole 2 MiB from the acknowledged offset except for the final PUT.
+                        val block = staged ?: ByteArray(buffer.size).also {
+                            readBlock(input, start, it)
+                            staged = it
+                        }
+                        val first = minOf(n, CHUNK - shift)
+                        block.copyInto(buffer, 0, shift, shift + first)
+                        if (first < n) {
+                            checkpoint(offset)
+                            readBlock(input, start + CHUNK, block)
+                            block.copyInto(buffer, first, 0, n - first)
+                        }
                     }
                     checkpoint(offset)
                 }
                 val range = if (probe) "bytes */$total" else "bytes $offset-${offset+n-1}/$total"
                 val request = Request.Builder().url(session)
-                    .put(buffer.toRequestBody(binary, skip, n))
+                    .put(buffer.toRequestBody(mediaType, 0, n))
                 if (probe || total > 0) request.header("Content-Range", range)
                 call(request.build()).use { response ->
                     when (response.code) {
@@ -192,6 +212,7 @@ class DriveApi(
                             if (next != offset + n) {
                                 stream?.close()
                                 stream = null
+                                staged = null
                             }
                             offset = next
                             probe = false

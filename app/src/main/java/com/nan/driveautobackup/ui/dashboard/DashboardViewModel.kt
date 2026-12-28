@@ -68,6 +68,10 @@ class DashboardViewModel @Inject constructor(
         .map { it?.state == WorkInfo.State.RUNNING }
         .stateIn(viewModelScope, SharingStarted.Lazily, false)
         
+    val manualPending = workManager.getWorkInfosForUniqueWorkFlow("manual_backup")
+        .map { items -> items.any { !it.state.isFinished } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val nextRun = workManager.getWorkInfosForUniqueWorkFlow(com.nan.driveautobackup.worker.BackupScheduler.UNIQUE_WORK_NAME)
         .map { infos -> infos.firstOrNull { it.state == WorkInfo.State.ENQUEUED }
             ?.nextScheduleTimeMillis?.takeIf { it > 0 && it < Long.MAX_VALUE } }
@@ -203,7 +207,7 @@ class DashboardViewModel @Inject constructor(
     fun triggerBackup(only: UploadLog? = null) {
         if (control.signingOut) return
         if (only != null && (only.sourceUri.isNullOrBlank() || only.filePath.isBlank())) return
-        if (only != null && (control.paused.value || isBackupRunning.value)) {
+        if (only != null && (control.paused.value || isBackupRunning.value || manualPending.value)) {
             android.widget.Toast.makeText(application, "Lanjutkan atau tunggu backup saat ini selesai", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
