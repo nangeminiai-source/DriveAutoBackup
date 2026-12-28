@@ -204,6 +204,9 @@ class BackupWorker @AssistedInject constructor(
         stack.add(local.root to remote)
         val seen = hashSetOf<String>()
         val filters = active.filters(global)
+        // Only a complete pass can establish absence. Retain proofs for recovery.
+        val previousFailures = failed
+        val unseen = if (retryPath == null) sync.trackedPaths(active.uriString).toHashSet() else null
         while (stack.isNotEmpty()) {
             val (id, parent) = stack.removeLast()
             attempt(active.uriString, label) {
@@ -214,10 +217,12 @@ class BackupWorker @AssistedInject constructor(
                 val byName = api.list(parent.id).groupBy { it.name }
                 val counts = entries.groupingBy { it.name }.eachCount()
                 for (entry in entries) {
+                    if (!entry.directory) unseen?.remove(entry.path)
                     if (!entry.directory && retryPath != null && retryPath != active.uriString && retryPath != entry.path) continue
                     if (!entry.directory && entry.bytes >= 0 && !filters.allows(entry.name, entry.bytes)) continue
                     if (retryPath == entry.path) foundRetry = true
-                    attempt(entry.path, entry.name, entry.bytes) {
+                    // A failed folder must retry its source, not compare a directory URI to file URIs.
+                    attempt(if (entry.directory) active.uriString else entry.path, entry.name, entry.bytes) {
                         guard(active)
                         if (counts[entry.name] != 1) throw UnsafeTarget("Nama sumber ganda")
                         val candidates = byName[entry.name].orEmpty()
@@ -232,6 +237,13 @@ class BackupWorker @AssistedInject constructor(
                         }
                     }
                 }
+            }
+        }
+        if (!unseen.isNullOrEmpty() && failed == previousFailures) {
+            val now = System.currentTimeMillis()
+            for (batch in unseen.asSequence().chunked(400)) {
+                guard(active)
+                sync.markMissing(active.uriString, batch, now)
             }
         }
     }
@@ -261,11 +273,12 @@ class BackupWorker @AssistedInject constructor(
         val sameTarget = old != null && old.source == active.uriString && old.parent == parent &&
             old.name == file.name && old.driveId == existing?.id
         val action = decide(existing != null, existing?.matches(hash) == true,
-            sameTarget && old!!.sha256 == existing?.sha && existing.size == old.bytes && !existing.md5.isNullOrBlank())
+            sameTarget && old!!.canUpdate(active.createdAt, hash.bytes) &&
+                old.sha256 == existing?.sha && existing.size == old.bytes && !existing.md5.isNullOrBlank())
         val verified = when (action) {
             Action.CONFLICT -> throw UnsafeTarget("Konflik isi dengan Drive. Ubah nama untuk menyimpan keduanya.")
             Action.UNCHANGED -> {
-                if (sameTarget && old!!.sha256 == hash.sha && old.deletedAt == null && old.verifiedAt >= active.createdAt) {
+                if (sameTarget && old!!.sha256 == hash.sha && old.continuous(active.createdAt)) {
                     if (pending != null) sync.done(file.path)
                     skipped++
                     if (retryPath == null) checkDelete(file, old, hash)
@@ -347,7 +360,7 @@ class BackupWorker @AssistedInject constructor(
         val policy = this.policy()
         if (!policy.due(proof.verifiedAt, System.currentTimeMillis())) return
         // Only delete a previously verified, unchanged file, never on its first scan.
-        if (proof.verifiedAt < active.createdAt || proof.deletedAt != null || proof.sha256 != hash.sha || proof.bytes != file.bytes ||
+        if (!proof.continuous(active.createdAt) || proof.sha256 != hash.sha || proof.bytes != file.bytes ||
             file.modified <= 0 || file.modified > proof.verifiedAt) return
         if (resolver.persistedUriPermissions.none { it.isWritePermission && it.uri.toString() == active.uriString })
             throw UnsafeTarget("Tidak ada izin hapus lokal")

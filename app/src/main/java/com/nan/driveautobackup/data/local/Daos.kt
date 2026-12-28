@@ -83,7 +83,7 @@ interface UploadLogDao {
     fun lastVerified(): Flow<Long?>
 
     @Query("""
-        SELECT l.*, p.verifiedAt AS verified, p.deletedAt AS removed
+        SELECT l.*, p.verifiedAt AS verified, p.deletedAt AS removed, p.missingSince AS missing
         FROM upload_logs AS l LEFT JOIN proof AS p
         ON p.path=l.filePath AND p.driveId=l.driveFileId AND p.verifiedAt=l.timestamp
         WHERE (:filter IS NULL OR l.status=:filter)
@@ -140,6 +140,12 @@ interface SyncDao {
 
     @Query("DELETE FROM pending WHERE path=:path")
     suspend fun done(path: String)
+
+    @Query("SELECT path FROM proof WHERE source=:source AND deletedAt IS NULL AND missingSince IS NULL")
+    suspend fun trackedPaths(source: String): List<String>
+
+    @Query("UPDATE proof SET missingSince=:now WHERE source=:source AND path IN (:paths) AND deletedAt IS NULL AND missingSince IS NULL")
+    suspend fun markMissing(source: String, paths: List<String>, now: Long)
 
     @Query("DELETE FROM proof")
     suspend fun clearProofs()

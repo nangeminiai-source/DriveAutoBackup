@@ -170,6 +170,11 @@ class DashboardViewModel @Inject constructor(
                         val file = requireNotNull(api.get(id))
                         require(file.sha == proof.sha256 && file.size == proof.bytes)
                         require(uri.toString() != proof.path)
+                        val sourceUri = android.net.Uri.parse(proof.path)
+                        if (sourceUri.authority == uri.authority && android.provider.DocumentsContract.isDocumentUri(application, uri)) {
+                            require(android.provider.DocumentsContract.getDocumentId(sourceUri) !=
+                                android.provider.DocumentsContract.getDocumentId(uri))
+                        }
                         val job = coroutineContext
                         val hash = requireNotNull(application.contentResolver.openOutputStream(uri,"w")).use { output ->
                             api.download(id, output) {
@@ -178,6 +183,14 @@ class DashboardViewModel @Inject constructor(
                             }
                         }
                         require(file.matches(hash))
+                        // Verify the saved copy too. A provider can accept writes and still truncate on close.
+                        val saved = requireNotNull(application.contentResolver.openInputStream(uri)).use { input ->
+                            com.nan.driveautobackup.worker.digest(input) {
+                                job.ensureActive()
+                                check(!control.signingOut)
+                            }
+                        }
+                        require(saved == hash)
                     }
                 }
                 "Salinan selesai dan terverifikasi"
@@ -189,6 +202,7 @@ class DashboardViewModel @Inject constructor(
 
     fun triggerBackup(only: UploadLog? = null) {
         if (control.signingOut) return
+        if (only != null && (only.sourceUri.isNullOrBlank() || only.filePath.isBlank())) return
         if (only != null && (control.paused.value || isBackupRunning.value)) {
             android.widget.Toast.makeText(application, "Lanjutkan atau tunggu backup saat ini selesai", android.widget.Toast.LENGTH_SHORT).show()
             return

@@ -1,5 +1,6 @@
 package com.nan.driveautobackup.worker
 
+import com.nan.driveautobackup.data.local.Proof
 import java.io.EOFException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -70,6 +71,14 @@ fun nextOffset(range: String?, total: Long): Long {
     if (last == null || last !in 0 until total) throw java.io.IOException("Invalid Drive Range")
     return last + 1
 }
+
+// The same document URI can be recycled by a camera after the original disappears.
+// Never infer permission to replace the only cloud copy from a reused path.
+internal fun Proof.continuous(sourceCreated: Long) =
+    deletedAt == null && missingSince == null && verifiedAt >= sourceCreated
+
+internal fun Proof.canUpdate(sourceCreated: Long, incomingBytes: Long) =
+    continuous(sourceCreated) && incomingBytes > 0
 
 enum class Action { CREATE, UNCHANGED, UPDATE, CONFLICT }
 fun decide(exists: Boolean, matches: Boolean, previousStillOnDrive: Boolean): Action = when {

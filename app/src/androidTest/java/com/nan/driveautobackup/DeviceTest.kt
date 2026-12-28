@@ -14,6 +14,24 @@ import org.junit.Test
 class DeviceTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
+    @Test fun markMissingDoesNotLoseCloudEvidence() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val dao = db.sync()
+            val old = Proof("p","tree","parent","id","photo.jpg",2,"hash",4)
+            dao.save(old)
+            dao.save(old.copy(path="p2",driveId="id2"))
+            dao.markMissing("other",listOf("p"),10)
+            assertEquals(old,dao.proof("p"))
+            dao.markMissing("tree",listOf("p"),12)
+            assertEquals(listOf("p2"),dao.trackedPaths("tree"))
+            assertEquals(old.copy(missingSince=12),dao.byId("id"))
+            assertEquals(2,db.logDao().getSuccessCount().first())
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun launch() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { assertFalse(it.isFinishing) }
@@ -34,7 +52,7 @@ class DeviceTest {
             db.version = 6
         }
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(DatabaseModule.MIGRATION_6_7).build()
+            .addMigrations(DatabaseModule.MIGRATION_6_7, DatabaseModule.MIGRATION_7_8).build()
         try {
             runBlocking {
                 assertEquals(0L,db.folderDao().find("tree")!!.autoDeleteAge)

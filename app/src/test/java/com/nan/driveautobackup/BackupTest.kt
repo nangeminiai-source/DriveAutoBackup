@@ -13,6 +13,15 @@ import org.junit.Test
 import java.io.*
 
 class BackupTest {
+    @Test fun reusedPathsNeverOverwritePreviousBackup() {
+        val old = Proof("p","s","folder","id","photo.jpg",42,"abc",10)
+        assertTrue(old.canUpdate(9, 45))
+        assertFalse(old.copy(deletedAt=12).canUpdate(9, 45))
+        assertFalse(old.copy(missingSince=12).canUpdate(9, 45))
+        assertFalse(old.canUpdate(11, 45))
+        assertFalse(old.canUpdate(9, 0))
+    }
+
     @Test fun decisions() {
         assertEquals(Action.CREATE, decide(false, false, false))
         assertEquals(Action.CONFLICT, decide(true, false, false))
@@ -87,6 +96,8 @@ class BackupTest {
         override suspend fun pending(path: String) = tickets[path]
         override suspend fun save(pending: Pending) { tickets[pending.path] = pending }
         override suspend fun done(path: String) { tickets.remove(path) }
+        override suspend fun trackedPaths(source: String): List<String> = emptyList()
+        override suspend fun markMissing(source: String, paths: List<String>, now: Long) = Unit
         override suspend fun clearProofs() = Unit
         override suspend fun clearPending() { tickets.clear() }
     }

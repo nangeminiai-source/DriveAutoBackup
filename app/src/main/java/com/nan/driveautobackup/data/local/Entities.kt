@@ -68,7 +68,8 @@ data class FolderCache(
 data class Proof(
     @PrimaryKey val path: String, val source: String, val parent: String,
     val driveId: String, val name: String, val bytes: Long, val sha256: String,
-    val verifiedAt: Long, val deletedAt: Long? = null
+    val verifiedAt: Long, val deletedAt: Long? = null,
+    val missingSince: Long? = null
 )
 
 // Persist the proposed Drive ID BEFORE create. A lost response can then be
@@ -81,5 +82,5 @@ data class Pending(
 
 data class HistoryRow(
     @androidx.room.Embedded val log: UploadLog,
-    val verified: Long?, val removed: Long?
+    val verified: Long?, val removed: Long?, val missing: Long?
 )

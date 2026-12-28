@@ -98,6 +98,7 @@ fun HistoryScreen(
             row.log.status == UploadStatus.FAILED -> row.log.errorMessage
             verified == null -> if (en) "Earlier record" else "Catatan terdahulu"
             row.removed != null -> if (en) "Local copy deleted" else "Salinan lokal dihapus"
+            row.missing != null -> if (en) "Local copy not found" else "Salinan lokal tidak ditemukan"
             source?.isEnabled != true || policy == null || policy.delay == 0L -> null
             policy.since == 0L || (!policy.older && verified < policy.since) ->
                 if (en) "Protected" else "Dilindungi"
@@ -578,7 +579,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?
                             runCatching { context.startActivity(intent) }
                         }
                 )
-            } else if (isFailed) {
+            } else if (isFailed && log.sourceUri != null) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_refresh),
                     contentDescription = "Coba Lagi",
