@@ -22,6 +22,19 @@ class BackupTest {
         assertFalse(old.canUpdate(9, 0))
     }
 
+    @Test fun scanTotalsIncludeExistingFilesAndExcludeLocalDeletions() {
+        val totals = SourceTotals()
+        listOf(440216L, 350000L, 340000L, 320000L, 310000L, 317941L).forEach { totals.record(it) }
+        assertEquals(2078157L, totals.bytes)
+        totals.record(12L * 1024 * 1024)
+        totals.record(440216L, removed = true)
+        totals.record(-1L)
+        assertEquals(7, totals.count)
+        assertEquals(14661069L, totals.bytes)
+        totals.record(0L)
+        assertEquals(8, totals.count)
+    }
+
     @Test fun decisions() {
         assertEquals(Action.CREATE, decide(false, false, false))
         assertEquals(Action.CONFLICT, decide(true, false, false))

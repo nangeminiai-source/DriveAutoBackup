@@ -124,8 +124,7 @@ class FoldersViewModel @Inject constructor(
                     val stack = ArrayDeque<String>()
                     val seen = HashSet<String>()
                     stack.add(tree.root)
-                    var count = 0
-                    var bytes = 0L
+                    val totals = SourceTotals()
                     while (stack.isNotEmpty()) {
                         ensureActive()
                         val id = stack.removeLast()
@@ -133,13 +132,12 @@ class FoldersViewModel @Inject constructor(
                         for (file in tree.children(id)) {
                             if (file.directory) stack.add(DocumentsContract.getDocumentId(file.uri))
                             else if (filter.allows(file.name, file.bytes)) {
-                                count++
-                                bytes += file.bytes
+                                totals.record(file.bytes)
                             }
                         }
                     }
                     ensureActive()
-                    dao.stats(path, count, bytes, System.currentTimeMillis())
+                    dao.stats(path, totals.count, totals.bytes, System.currentTimeMillis())
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { warn("Tidak dapat memindai folder") }

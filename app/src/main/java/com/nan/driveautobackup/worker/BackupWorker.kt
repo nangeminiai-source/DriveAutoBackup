@@ -206,6 +206,7 @@ class BackupWorker @AssistedInject constructor(
         val filters = active.filters(global)
         // Only a complete pass can establish absence. Retain proofs for recovery.
         val previousFailures = failed
+        val totals = SourceTotals()
         val unseen = if (retryPath == null) sync.trackedPaths(active.uriString).toHashSet() else null
         while (stack.isNotEmpty()) {
             val (id, parent) = stack.removeLast()
@@ -233,13 +234,20 @@ class BackupWorker @AssistedInject constructor(
                             if (entry.bytes < 0) throw UnsafeTarget("Ukuran tidak diketahui")
                             if (candidates.size > 1 || candidates.any { it.folder })
                                 throw UnsafeTarget("Nama ganda di Drive. Periksa salinan sebelum melanjutkan.")
+                            val removedBefore = deleted
                             backup(entry, parent.id, candidates.singleOrNull(), label)
+                            // Include unchanged files, but never count a file just deleted locally.
+                            totals.record(entry.bytes, deleted != removedBefore)
                         }
                     }
                 }
             }
         }
-        if (!unseen.isNullOrEmpty() && failed == previousFailures) {
+        // A retry only visits a subset. Keep the last complete snapshot on errors.
+        if (unseen == null || failed != previousFailures) return
+        guard(active)
+        folderDao.stats(active.uriString, totals.count, totals.bytes, System.currentTimeMillis())
+        if (unseen.isNotEmpty()) {
             val now = System.currentTimeMillis()
             for (batch in unseen.asSequence().chunked(400)) {
                 guard(active)
@@ -330,11 +338,11 @@ class BackupWorker @AssistedInject constructor(
                     if (now - lastProgress >= 750 || lastProgress == 0L) {
                         val percent = if (file.bytes == 0L) 0 else (100.0 * position / file.bytes).toInt()
                         val text = when {
-                            resume -> AppStrings.notifResuming(file.name, "$percent%", "100%")
+                            resume -> AppStrings.notifResuming(file.name)
                             current != null -> AppStrings.notifUpdating(file.name)
                             else -> AppStrings.notifUploading(file.name)
                         }
-                        control.status.value = if (resume) text else "$text · $percent%"
+                        control.status.value = "$text · $percent%"
                         setForeground(createForegroundInfo(text, percent, 100))
                         lastProgress = now
                     }

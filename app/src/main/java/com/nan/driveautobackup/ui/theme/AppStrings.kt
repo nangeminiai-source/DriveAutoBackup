@@ -1363,9 +1363,8 @@ object AppStrings {
     fun notifUpdating(fileName: String): String =
         if (language == "en") "Updating $fileName" else "Memperbarui $fileName"
 
-    fun notifResuming(fileName: String, uploaded: String, total: String): String =
-        if (language == "en") "Resuming $fileName ($uploaded/$total)"
-        else "Melanjutkan $fileName ($uploaded/$total)"
+    fun notifResuming(fileName: String): String =
+        if (language == "en") "Resuming $fileName" else "Melanjutkan $fileName"
 
     val notifCompleteTitle: String
         get() = if (language == "en") "Backup Complete" else "Backup Selesai"

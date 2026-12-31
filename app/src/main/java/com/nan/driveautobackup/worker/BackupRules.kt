@@ -16,6 +16,19 @@ data class Retention(val delay: Long, val since: Long, val older: Boolean) {
             (older || verified >= since) && now - verified >= delay
 }
 
+internal class SourceTotals {
+    var count = 0
+        private set
+    var bytes = 0L
+        private set
+
+    fun record(size: Long, removed: Boolean = false) {
+        if (removed || size < 0) return
+        count++
+        bytes += size
+    }
+}
+
 const val DAY = 86_400_000L
 const val CHUNK = 2 * 1024 * 1024
 
