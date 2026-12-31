@@ -64,6 +64,19 @@ class BackupTest {
         assertEquals(3L, read("b").usage)
     }
 
+    @Test fun checkingDriveDoesNotReportAPause() {
+        val strings = com.nan.driveautobackup.ui.theme.AppStrings
+        val saved = strings.language
+        try {
+            strings.language = "id"
+            assertTrue(strings.notifCheckingDrive.startsWith("Memeriksa"))
+            strings.language = "en"
+            assertTrue(strings.notifCheckingDrive.startsWith("Checking"))
+        } finally {
+            strings.language = saved
+        }
+    }
+
     @Test fun decisions() {
         assertEquals(Action.CREATE, decide(false, false, false))
         assertEquals(Action.CONFLICT, decide(true, false, false))

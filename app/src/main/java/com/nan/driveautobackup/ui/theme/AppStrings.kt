@@ -1248,11 +1248,11 @@ object AppStrings {
         get() = if (language == "en") "How does Auto Delete work?" else "Bagaimana cara kerja Auto Delete?"
     
     val faqHelpA4: String
-        get() = if (language == "en") 
-            "If enabled, local files will be automatically deleted after successful upload to Google Drive. Deletion occurs at least 1 day after upload is complete, according to the duration you set.\n\nBefore deletion, the system verifies file size and data integrity (MD5) to ensure the file is safely stored in Google Drive. If verification fails, the local file will not be deleted."
-        else 
-            "Jika diaktifkan, file lokal akan otomatis dihapus setelah berhasil di-upload ke Google Drive. Penghapusan dilakukan minimal 1 hari setelah upload selesai, sesuai durasi yang Anda atur.\n\nSebelum penghapusan, sistem memverifikasi ukuran dan integritas data (MD5) untuk memastikan file tersimpan dengan aman di Google Drive. Jika verifikasi gagal, file lokal tidak akan dihapus."
-    
+        get() = if (language == "en")
+            "Auto Delete is off by default. During a later scan, eligible local files may be deleted 1–365 days after verification. Older backups require explicit consent. The app rechecks the destination, size, SHA-256, MD5 and write permission. Keep a second copy of important files."
+        else
+            "Hapus otomatis awalnya mati. Pada pemindaian berikutnya, file lokal yang memenuhi syarat dapat dihapus 1–365 hari setelah verifikasi. Backup lama perlu persetujuan khusus. Aplikasi memeriksa ulang tujuan, ukuran, SHA-256, MD5 dan izin tulis. Simpan salinan kedua untuk file penting."
+
     val faqHelpQ5: String
         get() = if (language == "en") "Will files deleted from Google Drive be re-uploaded?" else "Apakah file yang dihapus dari Google Drive akan di-upload ulang?"
     
@@ -1312,9 +1312,9 @@ object AppStrings {
 
     val faqHelpA11: String
         get() = if (language == "en")
-            "There are several ways:\n• Turn off folder toggle in 'Folders' tab\n• Logout from Google account in 'Account' tab\n• Uninstall the app"
+            "Tap Pause to suspend the current run and future backups. Resume starts a new scan. Stop this run leaves the next scheduled backup enabled."
         else
-            "Ada beberapa cara:\n• Matikan toggle folder di tab 'Folders'\n• Logout dari akun Google di tab 'Account'\n• Uninstall aplikasi"
+            "Ketuk Jeda untuk menunda proses dan jadwal berikutnya. Lanjutkan memulai pemindaian kembali. Hentikan sesi ini mengakhiri proses saat ini dan tetap mengizinkan jadwal berikutnya."
 
     val faqHelpQ12: String
         get() = if (language == "en") "Does backup drain battery?" else "Apakah backup menguras baterai?"
@@ -1342,7 +1342,7 @@ object AppStrings {
         get() = if (language == "en") "Checking files..." else "Memeriksa file..."
 
     val notifCheckingDrive: String
-        get() = if (language == "en") "Backup paused - Could not check Drive" else "Backup dijeda - Tidak bisa cek Drive"
+        get() = if (language == "en") "Checking Google Drive…" else "Memeriksa Google Drive…"
 
     val notifPauseTitle: String
         get() = if (language == "en") "Backup Paused" else "Backup Dijeda"
