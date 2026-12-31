@@ -370,28 +370,20 @@ class BackupWorker @AssistedInject constructor(
     private suspend fun policy(): Retention = active.retention(settings.retention())
 
     private suspend fun checkDelete(file: LocalEntry, proof: Proof, hash: Digest) {
-        val policy = this.policy()
-        if (!policy.due(proof.verifiedAt, System.currentTimeMillis())) return
-        // Only delete a previously verified, unchanged file, never on its first scan.
-        if (!proof.continuous(active.createdAt) || proof.sha256 != hash.sha || proof.bytes != file.bytes ||
-            file.modified <= 0 || file.modified > proof.verifiedAt) return
-        if (resolver.persistedUriPermissions.none { it.isWritePermission && it.uri.toString() == active.uriString })
-            throw UnsafeTarget("Tidak ada izin hapus lokal")
-        if (file.uri.authority != "com.android.externalstorage.documents")
-            throw UnsafeTarget("Hapus otomatis hanya untuk penyimpanan lokal Android")
-        if (checksum(file) != hash) throw UnsafeTarget("Isi lokal berubah")
-        val latest = api.get(proof.driveId)
-        if (latest == null || !latest.matches(hash) || latest.parent != proof.parent || latest.name != file.name)
-            throw UnsafeTarget("Verifikasi ulang Drive gagal, file lokal dipertahankan")
-        guard(active)
-        if (policy != this.policy() || sync.proof(file.path) != proof) return
-        val doc = DocumentFile.fromSingleUri(applicationContext, file.uri) ?: throw FileNotFoundException()
-        if (doc.length() != file.bytes || doc.lastModified() != file.modified || doc.name != file.name) return
-        guard(active)
-        if (policy != this.policy()) return
-        if (!doc.delete()) throw UnsafeTarget("Backup aman, penyimpanan menolak penghapusan")
-        sync.save(proof.copy(deletedAt = System.currentTimeMillis()))
-        deleted++
+        val action = LocalDeletion(
+            sync = sync,
+            policy = { policy() },
+            guard = { guard(active) },
+            writable = {
+                resolver.persistedUriPermissions.any {
+                    it.isWritePermission && it.uri.toString() == active.uriString
+                }
+            },
+            readLocal = { checksum(file) },
+            getRemote = { api.get(it) },
+            document = { DocumentFile.fromSingleUri(applicationContext, file.uri) }
+        )
+        if (action.applyIfDue(active, file, proof, hash)) deleted++
     }
 
     private fun showCompletionNotification(failed: Int) {
