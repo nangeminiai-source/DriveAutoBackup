@@ -13,8 +13,8 @@ android {
         applicationId = "com.nan.driveautobackup"
         minSdk = 21 // Android 5.0 (Lollipop) and above
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.1.4"
+        versionCode = 7
+        versionName = "1.1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

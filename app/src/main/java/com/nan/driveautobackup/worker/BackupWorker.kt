@@ -156,6 +156,9 @@ class BackupWorker @AssistedInject constructor(
         is UnsafeTarget -> e.message ?: "Tujuan tidak aman"
         is SecurityException -> "Periksa izin akses folder"
         is FileNotFoundException -> "File tidak tersedia"
+        is java.net.UnknownHostException -> if (AppStrings.language == "en")
+            "Cannot resolve Google Drive. Check your connection and DNS."
+            else "Alamat Google Drive tidak ditemukan. Periksa koneksi dan DNS."
         is IOException -> "Gangguan transfer atau pembacaan file"
         else -> "Backup gagal (${e.javaClass.simpleName})"
     }

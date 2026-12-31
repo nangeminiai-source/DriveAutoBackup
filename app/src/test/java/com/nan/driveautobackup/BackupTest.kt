@@ -77,6 +77,36 @@ class BackupTest {
         }
     }
 
+    @Test fun stalledDnsReturnsWithoutWaitingForAndroid() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val dns = DriveDns(object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<java.net.InetAddress> {
+                gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                return emptyList()
+            }
+        }, 100)
+        try {
+            val error = runCatching { dns.lookup("example.invalid") }.exceptionOrNull()
+            assertTrue(error is java.net.UnknownHostException)
+            assertTrue(error?.cause is java.util.concurrent.TimeoutException)
+        } finally {
+            gate.countDown()
+        }
+    }
+
+    @Test fun dnsUsesSystemAnswersAndPreservesFailures() {
+        val address = java.net.InetAddress.getByAddress(byteArrayOf(127,0,0,1))
+        val expected = java.net.UnknownHostException("unavailable")
+        val dns = DriveDns(object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<java.net.InetAddress> {
+                if (hostname == "missing.invalid") throw expected
+                return listOf(address)
+            }
+        })
+        assertEquals(listOf(address), dns.lookup("example.invalid"))
+        assertSame(expected, runCatching { dns.lookup("missing.invalid") }.exceptionOrNull())
+    }
+
     @Test fun decisions() {
         assertEquals(Action.CREATE, decide(false, false, false))
         assertEquals(Action.CONFLICT, decide(true, false, false))

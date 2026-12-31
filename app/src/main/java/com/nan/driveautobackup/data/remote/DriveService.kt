@@ -24,6 +24,7 @@ class DriveService @Inject constructor(@ApplicationContext private val context: 
     private val quotas = QuotaCache()
 
     private val client = OkHttpClient.Builder()
+        .dns(DriveDns())
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(20, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS).build()
