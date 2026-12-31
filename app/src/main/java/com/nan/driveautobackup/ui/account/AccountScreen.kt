@@ -132,9 +132,9 @@ fun AccountScreen(
     
     // Calculate days active (simplified: just count unique days from logs)
     val daysActive = remember(recentLogs) {
-        recentLogs.map { 
-            java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
-                .format(java.util.Date(it.timestamp)) 
+        val formatter = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
+        recentLogs.map {
+            formatter.format(java.util.Date(it.timestamp))
         }.distinct().size
     }
     
@@ -149,12 +149,10 @@ fun AccountScreen(
     
     // Storage values from API
     val usageGB = remember(storageQuota?.usage) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
-    val limitGB = remember(storageQuota?.limit) { storageQuota?.let { FormatUtils.formatSize(it.limit) } ?: "..." }
-    val usageProgress = remember(storageQuota) {
-        storageQuota?.let { 
-            if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f 
-        } ?: 0f
+    val limitGB = remember(storageQuota?.limit) {
+        storageQuota?.limit?.takeIf { it > 0 }?.let { FormatUtils.formatSize(it) } ?: "—"
     }
+    val usageProgress = storageQuota?.fraction ?: 0f
 
     // Reactive Logout Navigation
     // When user state becomes null (after signOut), automatically navigate to login

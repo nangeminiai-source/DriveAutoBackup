@@ -1,4 +1,4 @@
-# DriveAutoBackup 1.1.1
+# DriveAutoBackup 1.1.2
 
 Aplikasi Android untuk mencadangkan folder pilihan ke Google Drive. Arah backup dari HP ke Drive. Jika file dihapus dari HP, aplikasi tidak menghapus salinannya di Drive. Aplikasi tidak melakukan sinkronisasi dua arah.
 

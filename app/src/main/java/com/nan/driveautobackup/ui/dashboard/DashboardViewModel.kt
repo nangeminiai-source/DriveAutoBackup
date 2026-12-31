@@ -45,7 +45,7 @@ class DashboardViewModel @Inject constructor(
     private val workManager = WorkManager.getInstance(application)
 
     // SQL aggregate queries — no in-memory loading of all logs
-    val recentLogs = logDao.getRecentLogs(50)
+    val recentLogs = logDao.getRecentLogs(5)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val totalBackedUpFiles: StateFlow<Int> = logDao.getSuccessCount()
@@ -101,10 +101,6 @@ class DashboardViewModel @Inject constructor(
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
     val storageQuota: StateFlow<DriveService.StorageQuota?> = _storageQuota.asStateFlow()
     
-    // Cache control for storageQuota - avoid unnecessary API calls
-    private var lastQuotaFetchTime = 0L
-    private val QUOTA_CACHE_TTL = 5 * 60 * 1000L  // 5 minutes TTL
-    
     // ============ BATTERY OPTIMIZATION ============
     // Check if app is being battery optimized (restricted from background)
     private val _isBatteryOptimized = MutableStateFlow(false)
@@ -115,12 +111,6 @@ class DashboardViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Lazily, false)
     
     init {
-        // Delay storage quota fetch to let UI render first (eliminates first-load jank)
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(500)
-            loadStorageQuota()
-        }
-        
         // Check battery optimization status
         checkBatteryOptimization()
     }
@@ -144,17 +134,7 @@ class DashboardViewModel @Inject constructor(
     }
     
     fun loadStorageQuota() {
-        val now = System.currentTimeMillis()
-        
-        // Skip if cache is still valid (but always fetch on first load when value is null)
-        if (_storageQuota.value != null && (now - lastQuotaFetchTime) < QUOTA_CACHE_TTL) {
-            return
-        }
-        
-        viewModelScope.launch {
-            _storageQuota.value = driveService.getStorageQuota()
-            lastQuotaFetchTime = System.currentTimeMillis()
-        }
+        viewModelScope.launch { _storageQuota.value = driveService.getStorageQuota() }
     }
 
     val rules = folders.getAllFolders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

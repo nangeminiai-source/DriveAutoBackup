@@ -37,24 +37,8 @@ class AccountViewModel @Inject constructor(
     // Storage quota from Google Drive
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
     val storageQuota: StateFlow<DriveService.StorageQuota?> = _storageQuota.asStateFlow()
-    
-    private var lastQuotaFetchTime = 0L
-    private val QUOTA_CACHE_TTL = 5 * 60 * 1000L  // 5 minutes TTL
-    
+
     init {
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(300)
-            loadStorageQuota()
-        }
-    }
-    
-    fun loadStorageQuota() {
-        val now = System.currentTimeMillis()
-        if (_storageQuota.value != null && (now - lastQuotaFetchTime) < QUOTA_CACHE_TTL) return
-        
-        viewModelScope.launch {
-            _storageQuota.value = driveService.getStorageQuota()
-            lastQuotaFetchTime = System.currentTimeMillis()
-        }
+        viewModelScope.launch { _storageQuota.value = driveService.getStorageQuota() }
     }
 }

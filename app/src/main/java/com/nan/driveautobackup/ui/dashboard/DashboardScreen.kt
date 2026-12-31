@@ -72,7 +72,7 @@ fun DashboardContent(
     
     val account by authViewModel.user.collectAsState()
     val folders by foldersViewModel.folders.collectAsState()
-    val recentLogs by viewModel.recentLogs.collectAsState()
+    val recentLogsToShow by viewModel.recentLogs.collectAsState()
     val totalFiles by viewModel.totalBackedUpFiles.collectAsState()
     val totalSize by viewModel.totalSizeBackedUp.collectAsState()
     val lastBackupTime by viewModel.lastBackupSuccessTime.collectAsState()
@@ -101,21 +101,20 @@ fun DashboardContent(
     // Cache ONLY enabled folders for display (filter isEnabled = true first)
     val displayFolders = remember(folders) { folders.filter { it.isEnabled }.take(3) }
     
-    // Cache recent logs for display
-    val recentLogsToShow = remember(recentLogs) { recentLogs.take(5) }
-    
     // Cache formatted values to reduce recomposition
     val formattedTotalSize = remember(totalSize) { FormatUtils.formatSize(totalSize) }
     val totalFilesText = remember(totalFiles) { totalFiles.toString() }
     
     // Cache storage quota values
     val usageGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
-    val limitGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.limit) } ?: "..." }
-    val availableGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.limit - it.usage) } ?: "..." }
-    val usageProgress = remember(storageQuota) { 
-        storageQuota?.let { if (it.limit > 0) it.usage.toFloat() / it.limit.toFloat() else 0f } ?: 0f 
+    val limitGB = remember(storageQuota) {
+        storageQuota?.limit?.takeIf { it > 0 }?.let { FormatUtils.formatSize(it) } ?: "—"
     }
-    
+    val availableGB = remember(storageQuota) {
+        storageQuota?.remaining?.let { FormatUtils.formatSize(it) } ?: "—"
+    }
+    val usageProgress = storageQuota?.fraction ?: 0f
+
     // Cache User Avatar string
     val avatarLetters = remember(account?.displayName) { account?.displayName?.take(2)?.uppercase() ?: "NA" }
     val displayUserName = remember(account?.displayName) { account?.displayName ?: "User" }

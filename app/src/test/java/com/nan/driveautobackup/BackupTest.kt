@@ -5,6 +5,8 @@ import com.nan.driveautobackup.data.remote.*
 import com.nan.driveautobackup.data.local.*
 import com.nan.driveautobackup.data.repository.SettingsRepository.BackupSettings
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -33,6 +35,33 @@ class BackupTest {
         assertEquals(14661069L, totals.bytes)
         totals.record(0L)
         assertEquals(8, totals.count)
+    }
+
+    @Test fun quotaRespectsLimitsAndMissingCapacity() {
+        val unlimited = DriveService.StorageQuota(0, 100)
+        assertNull(unlimited.remaining)
+        assertEquals(0f, unlimited.fraction, 0f)
+        val over = DriveService.StorageQuota(80,100)
+        assertEquals(0L, over.remaining)
+        assertEquals(1f, over.fraction, 0f)
+        assertEquals(20L, DriveService.StorageQuota(100,80).remaining)
+    }
+
+    @Test fun quotaRequestsCoalesceAndExpirePerAccount() = runBlocking {
+        var time = 0L
+        val cache = QuotaCache { time }
+        var calls = 0L
+        suspend fun read(user: String) = cache.get(user) {
+            yield()
+            DriveService.StorageQuota(100, ++calls)
+        }
+        val first = async { read("a") }
+        val second = async { read("a") }
+        assertEquals(first.await(), second.await())
+        assertEquals(1L, calls)
+        time = 300_000_000_000L
+        assertEquals(2L, read("a").usage)
+        assertEquals(3L, read("b").usage)
     }
 
     @Test fun decisions() {

@@ -2,9 +2,7 @@ package com.nan.driveautobackup.ui.components
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
@@ -41,46 +39,22 @@ fun StatusBarScrollEffect(
     val density = LocalDensity.current
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    // Calculate scroll progress: 0.0 (not scrolled) → 1.0 (green scrolled past status bar)
-    val scrollProgress by remember {
+    // Read offsets during drawing. Only compose again when the icon contrast changes.
+    val threshold = with(density) { (greenHeightDp.dp.toPx() - statusBarHeight.toPx()).coerceAtLeast(1f) }
+    val progress = remember(lazyListState, threshold) {
         derivedStateOf {
-            val statusBarPx = with(density) { statusBarHeight.toPx() }
-            val greenPx = with(density) { greenHeightDp.dp.toPx() }
-            // Threshold: when green area has scrolled enough that it no longer covers status bar
-            val threshold = (greenPx - statusBarPx).coerceAtLeast(1f)
-
-            when {
-                lazyListState.firstVisibleItemIndex > 0 -> 1f // Header fully scrolled off
-                else -> {
-                    val offset = lazyListState.firstVisibleItemScrollOffset.toFloat()
-                    (offset / threshold).coerceIn(0f, 1f)
-                }
-            }
+            if (lazyListState.firstVisibleItemIndex > 0) 1f
+            else (lazyListState.firstVisibleItemScrollOffset / threshold).coerceIn(0f, 1f)
         }
     }
-
-    // Smooth animated progress for premium feel
-    val animatedProgress by animateFloatAsState(
-        targetValue = scrollProgress,
-        animationSpec = tween(durationMillis = 100),
-        label = "statusBarProgress"
-    )
-
-    // Interpolated color
-    val overlayColor = lerp(startColor, endColor, animatedProgress)
-
-    // Status bar icon color: switch at 50% progress
-    // Only update when the value actually changes to avoid per-frame Binder IPC
-    val useLightIcons = if (animatedProgress > 0.5f) !isDarkTheme else false
+    val darkIcons by remember(progress, isDarkTheme) {
+        derivedStateOf { !isDarkTheme && progress.value > 0.5f }
+    }
     val view = LocalView.current
-    val lastLightIcons = remember { mutableStateOf(useLightIcons) }
-    if (!view.isInEditMode && useLightIcons != lastLightIcons.value) {
-        lastLightIcons.value = useLightIcons
-        SideEffect {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val window = (view.context as Activity).window
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = useLightIcons
-            }
+    LaunchedEffect(view, darkIcons) {
+        if (!view.isInEditMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkIcons
         }
     }
 
@@ -89,6 +63,6 @@ fun StatusBarScrollEffect(
         modifier = Modifier
             .fillMaxWidth()
             .height(statusBarHeight)
-            .background(overlayColor)
+            .drawBehind { drawRect(lerp(startColor, endColor, progress.value)) }
     )
 }
