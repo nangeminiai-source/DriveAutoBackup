@@ -72,17 +72,8 @@ fun DashboardContent(
     
     val account by authViewModel.user.collectAsState()
     val folders by foldersViewModel.folders.collectAsState()
-    val recentLogsToShow by viewModel.recentLogs.collectAsState()
-    val totalFiles by viewModel.totalBackedUpFiles.collectAsState()
-    val totalSize by viewModel.totalSizeBackedUp.collectAsState()
-    val lastBackupTime by viewModel.lastBackupSuccessTime.collectAsState()
-    val storageQuota by viewModel.storageQuota.collectAsState()
-    val nextRun by viewModel.nextRun.collectAsState()
-    val lastJobRunTime by viewModel.lastJobRunTime.collectAsState()
     val paused by viewModel.control.paused.collectAsState()
-    val status by viewModel.control.status.collectAsState()
     val isBackupRunning by viewModel.isBackupRunning.collectAsState()
-    val manualPending by viewModel.manualPending.collectAsState()
     
     // Battery optimization state - card shows until user actually disables optimization
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
@@ -101,20 +92,6 @@ fun DashboardContent(
     // Cache ONLY enabled folders for display (filter isEnabled = true first)
     val displayFolders = remember(folders) { folders.filter { it.isEnabled }.take(3) }
     
-    // Cache formatted values to reduce recomposition
-    val formattedTotalSize = remember(totalSize) { FormatUtils.formatSize(totalSize) }
-    val totalFilesText = remember(totalFiles) { totalFiles.toString() }
-    
-    // Cache storage quota values
-    val usageGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
-    val limitGB = remember(storageQuota) {
-        storageQuota?.limit?.takeIf { it > 0 }?.let { FormatUtils.formatSize(it) } ?: "—"
-    }
-    val availableGB = remember(storageQuota) {
-        storageQuota?.remaining?.let { FormatUtils.formatSize(it) } ?: "—"
-    }
-    val usageProgress = storageQuota?.fraction ?: 0f
-
     // Cache User Avatar string
     val avatarLetters = remember(account?.displayName) { account?.displayName?.take(2)?.uppercase() ?: "NA" }
     val displayUserName = remember(account?.displayName) { account?.displayName ?: "User" }
@@ -150,6 +127,17 @@ fun DashboardContent(
     ) {
         // ============ GREEN HEADER SECTION (scrollable) ============
         item(key = "header") {
+            val storageQuota by viewModel.storageQuota.collectAsState()
+            val totalSize by viewModel.totalSizeBackedUp.collectAsState()
+            // Cache storage quota values
+            val usageGB = remember(storageQuota) { storageQuota?.let { FormatUtils.formatSize(it.usage) } ?: "..." }
+            val limitGB = remember(storageQuota) {
+                storageQuota?.limit?.takeIf { it > 0 }?.let { FormatUtils.formatSize(it) } ?: "—"
+            }
+            val availableGB = remember(storageQuota) {
+                storageQuota?.remaining?.let { FormatUtils.formatSize(it) } ?: "—"
+            }
+            val usageProgress = storageQuota?.fraction ?: 0f
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -304,6 +292,10 @@ fun DashboardContent(
         }
 
         item(key = "stats_cards") {
+            val totalFiles by viewModel.totalBackedUpFiles.collectAsState()
+            val totalSize by viewModel.totalSizeBackedUp.collectAsState()
+            val formattedTotalSize = remember(totalSize) { FormatUtils.formatSize(totalSize) }
+            val totalFilesText = remember(totalFiles) { totalFiles.toString() }
             DashboardStatsRow(
                 totalFilesText = totalFilesText,
                 formattedTotalSize = formattedTotalSize,
@@ -362,6 +354,8 @@ fun DashboardContent(
         }
 
         item(key = "backup_controls") {
+            val manualPending by viewModel.manualPending.collectAsState()
+            val status by viewModel.control.status.collectAsState()
             Column(Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
                 if (status.isNotEmpty() || paused) Text(
                     if (paused) (if (AppStrings.language == "en") "Paused" else "Backup dijeda") else status,
@@ -379,10 +373,13 @@ fun DashboardContent(
         }
 
         // ============ BACKUP STATUS CARD ============
-        if (lastBackupTime != null) {
-            item(key = "backup_status") {
+        item(key = "backup_status") {
+            val lastBackupTime by viewModel.lastBackupSuccessTime.collectAsState()
+            val lastJobRunTime by viewModel.lastJobRunTime.collectAsState()
+            val nextRun by viewModel.nextRun.collectAsState()
+            lastBackupTime?.let { verifiedAt ->
                 DashboardBackupStatusCard(
-                    lastBackupTime = lastBackupTime!!,
+                    lastBackupTime = verifiedAt,
                     lastJobRunTime = lastJobRunTime,
                     nextRun = if (paused) null else nextRun,
                     dimens = dimens
@@ -423,8 +420,9 @@ fun DashboardContent(
         }
         
         // ============ AKTIVITAS TERAKHIR ============
-        if (recentLogsToShow.isNotEmpty()) {
-            item(key = "activity_header") {
+        item(key = "recent_activity") {
+            val recentLogsToShow by viewModel.recentLogs.collectAsState()
+            if (recentLogsToShow.isNotEmpty()) Column {
                 Text(
                     text = AppStrings.recentActivity,
                     fontSize = dimens.sectionHeaderSize,
@@ -432,9 +430,6 @@ fun DashboardContent(
                     color = Foreground,
                     modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal).padding(top = dimens.sectionSpacing, bottom = dimens.itemSpacing)
                 )
-            }
-            
-            item(key = "activity_list") {
                 DashboardRecentActivityCard(
                     recentLogs = recentLogsToShow,
                     dimens = dimens

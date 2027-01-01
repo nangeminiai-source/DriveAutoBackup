@@ -52,6 +52,24 @@ jobs:
         if-no-files-found: error
         retention-days: 7
 
+    # Installable with the development certificate. Production signing stays separate.
+    - name: Sign optimized performance test APK
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      run: |
+        signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+        "$signer" sign --ks app/debug.keystore --ks-key-alias androiddebugkey \
+          --ks-pass pass:android --key-pass pass:android --out app-performance-test.apk \
+          app/build/outputs/apk/release/app-release-unsigned.apk
+        "$signer" verify --verbose app-performance-test.apk
+
+    - uses: actions/upload-artifact@v6
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      with:
+        name: performance-test
+        path: app-performance-test.apk
+        if-no-files-found: error
+        retention-days: 7
+
     - name: Upload APK
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       uses: actions/upload-artifact@v6

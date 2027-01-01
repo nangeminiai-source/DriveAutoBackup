@@ -40,7 +40,6 @@ import com.nan.driveautobackup.ui.auth.AuthViewModel
 import com.nan.driveautobackup.ui.components.*
 import com.nan.driveautobackup.ui.settings.SettingsViewModel
 import com.nan.driveautobackup.util.FormatUtils
-import com.nan.driveautobackup.ui.main.MainScreenState
 import com.nan.driveautobackup.ui.theme.*
 import com.nan.driveautobackup.ui.legal.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -115,7 +114,6 @@ fun AccountScreen(
                         Button(
                             onClick = {
                                 showLogoutDialog = false
-                                MainScreenState.lastSelectedPage = 0
                                 authViewModel.signOut()
                             },
                             modifier = Modifier.weight(1f).height(dimens.buttonHeight),

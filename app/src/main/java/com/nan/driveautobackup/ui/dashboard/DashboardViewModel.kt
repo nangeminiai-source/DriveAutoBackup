@@ -23,6 +23,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import com.nan.driveautobackup.ui.history.PAGE_SIZE
+import com.nan.driveautobackup.ui.history.buildHistoryPage
+import com.nan.driveautobackup.worker.Retention
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -46,16 +53,16 @@ class DashboardViewModel @Inject constructor(
 
     // SQL aggregate queries — no in-memory loading of all logs
     val recentLogs = logDao.getRecentLogs(5)
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val totalBackedUpFiles: StateFlow<Int> = logDao.getSuccessCount()
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val totalSizeBackedUp: StateFlow<Long> = logDao.getSuccessTotalSize()
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
     val lastBackupSuccessTime: StateFlow<Long?> = logDao.lastVerified()
-        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val backupWorkInfo: StateFlow<WorkInfo?> = workManager
         .getWorkInfosByTagFlow("backup_job")
@@ -85,18 +92,6 @@ class DashboardViewModel @Inject constructor(
     val lastJobRunTime: StateFlow<Long> = settingsRepository.lastJobRunTimeFlow
         .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
     
-    // Auto-delete age settings (for debugging/display)
-    val autoDeleteAge: StateFlow<Long> = settingsRepository.autoDeleteFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
-    
-    // Auto-delete activation timestamp (for debugging/display)
-    val autoDeleteEnabledAt: StateFlow<Long> = settingsRepository.autoDeleteEnabledAtFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, 0L)
-    
-    // Whether auto-delete applies to files uploaded before activation
-    val autoDeleteApplyPrevious: StateFlow<Boolean> = settingsRepository.autoDeleteApplyPreviousFlow
-        .stateIn(viewModelScope, SharingStarted.Lazily, false)
-    
     // Storage quota from Google Drive
     private val _storageQuota = MutableStateFlow<DriveService.StorageQuota?>(null)
     val storageQuota: StateFlow<DriveService.StorageQuota?> = _storageQuota.asStateFlow()
@@ -110,15 +105,7 @@ class DashboardViewModel @Inject constructor(
     val isBatteryCardDismissed: StateFlow<Boolean> = settingsRepository.batteryOptimizationDismissedFlow
         .stateIn(viewModelScope, SharingStarted.Lazily, false)
     
-    init {
-        // Check battery optimization status
-        checkBatteryOptimization()
-    }
-    
-    /**
-     * Check if app is being battery optimized.
-     * This is called on init and can be called again to refresh status.
-     */
+    // Dashboard observes ON_RESUME, including the initial entry.
     fun checkBatteryOptimization() {
         _isBatteryOptimized.value = BatteryOptimizationHelper.isBatteryOptimized(application)
     }
@@ -137,8 +124,15 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch { _storageQuota.value = driveService.getStorageQuota() }
     }
 
-    val rules = folders.getAllFolders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    fun history(filter: String?, page: Int) = logDao.page(filter, 51, page * 50)
+    internal fun history(filter: String?, page: Int, en: Boolean) = combine(
+        logDao.page(filter, PAGE_SIZE + 1, page * PAGE_SIZE).distinctUntilChanged(),
+        folders.getAllFolders().distinctUntilChanged(),
+        settingsRepository.autoDeleteFlow.distinctUntilChanged(),
+        settingsRepository.autoDeleteEnabledAtFlow.distinctUntilChanged(),
+        settingsRepository.autoDeleteApplyPreviousFlow.distinctUntilChanged()
+    ) { rows, sources, age, since, older ->
+        buildHistoryPage(rows, sources, Retention(age, since, older), en)
+    }.flowOn(Dispatchers.Default)
 
     fun restore(eventId: Long, uri: android.net.Uri) {
         viewModelScope.launch {

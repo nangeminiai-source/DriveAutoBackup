@@ -1,6 +1,8 @@
 package com.nan.driveautobackup.ui.folders
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -148,6 +150,7 @@ fun FolderSettingsScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = dimens.screenPaddingHorizontal,
                     vertical = 16.dp

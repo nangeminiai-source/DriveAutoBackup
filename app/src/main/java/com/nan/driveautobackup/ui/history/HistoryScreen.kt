@@ -1,21 +1,17 @@
 package com.nan.driveautobackup.ui.history
 
 import androidx.core.net.toUri
-import com.nan.driveautobackup.worker.Retention
-import com.nan.driveautobackup.worker.retention
 
 import android.content.Intent
-import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,7 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -43,32 +38,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.nan.driveautobackup.R
 import com.nan.driveautobackup.data.local.UploadLog
 import com.nan.driveautobackup.data.local.UploadStatus
 import com.nan.driveautobackup.ui.dashboard.DashboardViewModel
-import com.nan.driveautobackup.util.FormatUtils
 import com.nan.driveautobackup.ui.components.StatusBarScrollEffect
 import com.nan.driveautobackup.ui.theme.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import java.text.SimpleDateFormat
-import java.util.*
 
 private val CardShape = RoundedCornerShape(8.dp)
 private val CardBorder: androidx.compose.foundation.BorderStroke @Composable get() = androidx.compose.foundation.BorderStroke(0.5.dp, Border)
 private val FilterTabShape = RoundedCornerShape(20.dp)
 private val SubtitleWhite = Color.White.copy(alpha = 0.85f)
-
-// Data class for grouped logs
-data class DateGroup(
-    val dateKey: String,        // "today", "yesterday", "2026-01-03"
-    val displayName: String,    // "Hari ini", "Kemarin", "3 Jan 2026"
-    val fullDate: String,       // "8 Jan 2026"
-    val logs: List<UploadLog>,
-    val successCount: Int,
-    val failedCount: Int
-)
 
 // Enum for filter state (language-independent)
 enum class HistoryFilter { ALL, SUCCESS, FAILED }
@@ -78,37 +59,14 @@ fun HistoryScreen(
     dashboardViewModel: DashboardViewModel,
     modifier: Modifier = Modifier
 ) {
-    var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
-    var page by remember { mutableIntStateOf(0) }
-    val rows by key(selectedFilter, page) { remember(selectedFilter, page) {
-        dashboardViewModel.history(selectedFilter.takeUnless { it == HistoryFilter.ALL }?.name, page)
-    }.collectAsState(initial = emptyList()) }
-    val recentLogs = rows.take(50).map { it.log }
-    val sources by dashboardViewModel.rules.collectAsState()
-    val age by dashboardViewModel.autoDeleteAge.collectAsState()
-    val since by dashboardViewModel.autoDeleteEnabledAt.collectAsState()
-    val older by dashboardViewModel.autoDeleteApplyPrevious.collectAsState()
-    val info = rows.associate { row ->
-        val source = sources.find { it.uriString == row.log.sourceUri }
-        val policy = source?.retention(Retention(age, since, older))
-        val verified = row.verified
-        val en = AppStrings.language == "en"
-        val hint = when {
-            row.log.status == UploadStatus.UNVERIFIED -> if (en) "Legacy record · not verified" else "Riwayat lama · belum diverifikasi"
-            row.log.status == UploadStatus.FAILED -> row.log.errorMessage
-            verified == null -> if (en) "Earlier record" else "Catatan terdahulu"
-            row.removed != null -> if (en) "Local copy deleted" else "Salinan lokal dihapus"
-            row.missing != null -> if (en) "Local copy not found" else "Salinan lokal tidak ditemukan"
-            source?.isEnabled != true || policy == null || policy.delay == 0L -> null
-            policy.since == 0L || (!policy.older && verified < policy.since) ->
-                if (en) "Protected" else "Dilindungi"
-            else -> {
-                val day = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.getDefault())
-                    .format(Date(verified + policy.delay))
-                if (en) "Deletion check from $day" else "Cek hapus mulai $day"
-            }
-        }
-        row.log.id to Pair(hint, verified != null)
+    var selectedFilter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    val en = AppStrings.language == "en"
+    val lazyListState = key(selectedFilter, page) { rememberLazyListState() }
+    val result by key(selectedFilter, page, en) {
+        remember(selectedFilter, page, en) {
+            dashboardViewModel.history(selectedFilter.takeUnless { it == HistoryFilter.ALL }?.name, page, en)
+        }.collectAsState(initial = null)
     }
     var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
     val saveCopy = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -118,35 +76,16 @@ fun HistoryScreen(
         if (uri != null && item != null) dashboardViewModel.restore(item, uri)
         selected = null
     }
-    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
-
-    // Cached counts
-    val totalCount = remember(recentLogs) { recentLogs.size }
-    val successCount = remember(recentLogs) { recentLogs.count { it.status == UploadStatus.SUCCESS } }
-    val failedCount = remember(recentLogs) { recentLogs.count { it.status == UploadStatus.FAILED } }
-
-    // Filter logs
-    val filteredLogs = remember(selectedFilter, recentLogs) {
-        when (selectedFilter) {
-            HistoryFilter.SUCCESS -> recentLogs.filter { it.status == UploadStatus.SUCCESS }
-            HistoryFilter.FAILED -> recentLogs.filter { it.status == UploadStatus.FAILED }
-            HistoryFilter.ALL -> recentLogs
+    var expanded by rememberSaveable { mutableStateOf(hashMapOf<String, Boolean>()) }
+    val data = result ?: run {
+        Box(modifier.fillMaxSize().background(Background), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Primary)
         }
+        return
     }
-    
-    // Group logs by date
-    val groupedLogs = remember(filteredLogs) {
-        groupLogsByDate(filteredLogs)
-    }
-    
-    // Initialize expanded state - only "today" expanded by default
-    LaunchedEffect(groupedLogs) {
-        groupedLogs.forEach { group ->
-            if (!expandedGroups.containsKey(group.dateKey)) {
-                expandedGroups[group.dateKey] = group == groupedLogs.firstOrNull()
-            }
-        }
-    }
+    val totalCount = data.count
+    val successCount = data.successCount
+    val failedCount = data.failedCount
 
     // Get responsive dimensions
     val dimens = AppDimens.get()
@@ -156,9 +95,6 @@ fun HistoryScreen(
     val greenHeightDp = LocalConfiguration.current.screenHeightDp * 0.18f + statusBarTop.value
     val isDarkTheme = LocalAppColors.current == DarkAppColors
     val backgroundColor = Background
-    val lazyListState = rememberLazyListState()
-    LaunchedEffect(page, selectedFilter) { lazyListState.scrollToItem(0) }
-    
     // Box wrapper for StatusBarScrollEffect overlay
     Box(modifier = modifier.fillMaxSize()) {
     // Disable overscroll glow effect (no top/bottom edge glow)
@@ -309,29 +245,17 @@ fun HistoryScreen(
                 TextButton(enabled = page > 0, onClick = { page-- }) { Text("‹") }
                 Text(if (AppStrings.language == "en") "Page ${page + 1} · 50/page · 90 days"
                     else "Halaman ${page + 1} · 50/halaman · 90 hari", color = Foreground, fontSize = dimens.captionSize)
-                TextButton(enabled = rows.size > 50, onClick = { page++ }) { Text("›") }
+                TextButton(enabled = data.hasNext, onClick = { page++ }) { Text("›") }
             }
         }
         // ============ GROUPED HISTORY ============
-        groupedLogs.forEach { group ->
-            item(key = "group_${group.dateKey}") {
-                Box(modifier = Modifier.padding(horizontal = dimens.screenPaddingHorizontal)) {
-                ExpandableDateCard(
-                    group = group,
-                    isExpanded = expandedGroups[group.dateKey] ?: false,
-                    onToggle = {
-                        expandedGroups[group.dateKey] = !(expandedGroups[group.dateKey] ?: false)
-                    },
-                    info = info,
-                    retry = { dashboardViewModel.triggerBackup(it) },
-                    restore = { selected = it.id; saveCopy.launch(it.fileName) }
-                )
-                }
-            }
-        }
+        historyRows(data.groups, expanded,
+            onToggle = { date, open -> expanded = HashMap(expanded).apply { put(date, open) } },
+            retry = { dashboardViewModel.triggerBackup(it) },
+            restore = { selected = it.id; saveCopy.launch(it.fileName) }
+        )
 
-        // ============ EMPTY STATE ============
-        if (filteredLogs.isEmpty()) {
+        if (data.groups.isEmpty()) {
             item(key = "empty") {
                 Box(
                     modifier = Modifier
@@ -372,26 +296,43 @@ fun HistoryScreen(
     } // Box
 }
 
-@Composable
-fun ExpandableDateCard(
-    group: DateGroup,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    info: Map<Long, Pair<String?,Boolean>>,
+internal fun LazyListScope.historyRows(
+    groups: List<DateGroup>, expanded: Map<String, Boolean>,
+    onToggle: (String, Boolean) -> Unit,
     retry: (UploadLog) -> Unit,
     restore: (UploadLog) -> Unit
 ) {
+    groups.forEachIndexed { index, group ->
+        val open = expanded[group.dateKey] ?: (index == 0)
+        item(key = "day-${group.dateKey}", contentType = "day") {
+            val margin = AppDimens.get().screenPaddingHorizontal
+            Box(Modifier.padding(horizontal = margin).padding(top = 8.dp)) {
+                DateHeader(group, open) { onToggle(group.dateKey, !open) }
+            }
+        }
+        if (open) {
+            itemsIndexed(group.logs, key = { _, entry -> entry.log.id },
+                contentType = { _, _ -> "event" }) { i, entry ->
+                val last = i == group.logs.lastIndex
+                Box(Modifier.padding(horizontal = AppDimens.get().screenPaddingHorizontal)
+                    .background(Card, if (last) BottomShape else androidx.compose.ui.graphics.RectangleShape)) {
+                    HistoryRowContent(entry, !last, retry, restore)
+                }
+            }
+        }
+    }
+}
+
+private val TopShape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+private val BottomShape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
+
+@Composable
+private fun DateHeader(group: DateGroup, isExpanded: Boolean, onToggle: () -> Unit) {
     val dimens = AppDimens.get()
-    
-    // Single Card containing header + expandable content
-    // Always has 4 rounded corners (2 top + 2 bottom)
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp), // Always 8dp gap between groups
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Card),
-        shape = CardShape,
-        border = CardBorder,
+        shape = if (isExpanded) TopShape else CardShape,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column {
@@ -457,45 +398,21 @@ fun ExpandableDateCard(
                 }
             }
             
-            // ============ EXPANDED CONTENT (animated) ============
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Column {
-                    // Divider between header and items
-                    Divider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = Border,
-                        thickness = 0.5.dp
-                    )
-                    
-                    // Log items
-                    group.logs.forEachIndexed { index, log ->
-                        val isLast = index == group.logs.lastIndex
-                        CompactLogRowInCard(log = log, showDivider = !isLast, info = info[log.id], retry = retry, restore = restore)
-                    }
-                }
-            }
         }
     }
 }
 
-// Log row inside the expandable card (no separate Card wrapper)
 @Composable
-fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?, Boolean>?, retry: (UploadLog) -> Unit, restore: (UploadLog) -> Unit) {
+private fun HistoryRowContent(
+    entry: HistoryItem, showDivider: Boolean,
+    retry: (UploadLog) -> Unit, restore: (UploadLog) -> Unit
+) {
+    val log = entry.log
     val context = LocalContext.current
     val dimens = AppDimens.get()
     val isSuccess = log.status == UploadStatus.SUCCESS
     val isFailed = log.status == UploadStatus.FAILED
-    
-    // DEBUG: Auto Delete countdown logic
-    val fileSizeText = remember(log.fileSize) { FormatUtils.formatSize(log.fileSize) }
-    // Cached formatters
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val timeText = remember(log.timestamp) { timeFormat.format(Date(log.timestamp)) }
-    
+
     Column {
         Row(
             modifier = Modifier
@@ -515,13 +432,13 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "$fileSizeText  •  $timeText",
+                        text = entry.subtitle,
                         fontSize = dimens.subtitleSize,
                         color = MutedForeground
                     )
                     
                 }
-                info?.first?.let { Text(it, color = if (isFailed) Destructive else MutedForeground, fontSize = dimens.captionSize) }
+                entry.hint?.let { Text(it, color = if (isFailed) Destructive else MutedForeground, fontSize = dimens.captionSize) }
 
             }
             
@@ -564,7 +481,7 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?
             
             // Action icon: Drive link for success, Retry for failed
             if (isSuccess && log.driveFileId != null) {
-                if (info?.second == true) IconButton(onClick = { restore(log) }) {
+                if (entry.canRestore) IconButton(onClick = { restore(log) }) {
                     Icon(painterResource(R.drawable.ic_download), "Simpan salinan", tint = Primary)
                 }
                 Icon(
@@ -603,62 +520,6 @@ fun CompactLogRowInCard(log: UploadLog, showDivider: Boolean, info: Pair<String?
             )
         }
     }
-}
-
-// Keep old functions for backward compatibility (can be removed later)
-private fun groupLogsByDate(logs: List<UploadLog>): List<DateGroup> {
-    val today = Calendar.getInstance()
-    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
-    
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val displayFormat = SimpleDateFormat("d MMM yyyy", Locale("id", "ID"))
-    
-    val todayKey = dateFormat.format(today.time)
-    val yesterdayKey = dateFormat.format(yesterday.time)
-    
-    return logs
-        .groupBy { log ->
-            dateFormat.format(Date(log.timestamp))
-        }
-        .map { (dateKey, logsForDate) ->
-            val displayName = when (dateKey) {
-                todayKey -> AppStrings.today
-                yesterdayKey -> AppStrings.yesterday
-                else -> {
-                    val date = dateFormat.parse(dateKey)
-                    if (date != null) displayFormat.format(date) else dateKey
-                }
-            }
-            
-            val fullDate = try {
-                val date = dateFormat.parse(dateKey)
-                if (date != null) displayFormat.format(date) else dateKey
-            } catch (e: Exception) {
-                dateKey
-            }
-            
-            DateGroup(
-                dateKey = when (dateKey) {
-                    todayKey -> "today"
-                    yesterdayKey -> "yesterday"
-                    else -> dateKey
-                },
-                displayName = displayName,
-                fullDate = fullDate,
-                logs = logsForDate.sortedByDescending { it.timestamp },
-                successCount = logsForDate.count { it.status == UploadStatus.SUCCESS },
-                failedCount = logsForDate.count { it.status == UploadStatus.FAILED }
-            )
-        }
-        .sortedByDescending { group ->
-            when (group.dateKey) {
-                "today" -> Long.MAX_VALUE
-                "yesterday" -> Long.MAX_VALUE - 1
-                else -> try {
-                    dateFormat.parse(group.dateKey)?.time ?: 0L
-                } catch (e: Exception) { 0L }
-            }
-        }
 }
 
 // For backward compatibility
