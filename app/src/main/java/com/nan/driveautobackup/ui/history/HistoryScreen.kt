@@ -77,7 +77,7 @@ fun HistoryScreen(
         if (uri != null && item != null) dashboardViewModel.restore(item, uri)
         selected = null
     }
-    var expanded by rememberSaveable { mutableStateOf(hashMapOf<String, Boolean>()) }
+    var expanded by rememberSaveable { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     val data = result ?: run {
         Box(modifier.fillMaxSize().background(Background), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Primary)
@@ -251,7 +251,7 @@ fun HistoryScreen(
         }
         // ============ GROUPED HISTORY ============
         historyRows(data.groups, expanded,
-            onToggle = { date, open -> expanded = HashMap(expanded).apply { put(date, open) } },
+            onToggle = { date, open -> expanded = expanded + (date to open) },
             retry = { dashboardViewModel.triggerBackup(it) },
             restore = { selected = it.id; saveCopy.launch(it.fileName) }
         )
